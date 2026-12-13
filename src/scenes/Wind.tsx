@@ -5,9 +5,34 @@ import { CYCLE, HOUR } from '../../shared/snapshot.ts'
 import { units } from '../../shared/units.ts'
 import { atTime, clockDirection, gbTime, gw, num, unitPower } from '../format.ts'
 import { useVoltz } from '../session.tsx'
-import { Hero, Kicker, LineItem, More, PanelHeading, TickChange, Trace } from '../components/Atoms.tsx'
+import {
+  Hero,
+  Kicker,
+  LineItem,
+  More,
+  PanelHeading,
+  Tabs,
+  TickChange,
+  Trace,
+} from '../components/Atoms.tsx'
+import { ReductionSummary } from './Reductions.tsx'
 
 export function WindSummary() {
+  const v = useVoltz()
+  return (
+    <>
+      <Tabs
+        label="Wind view"
+        items={['Wind & forecast', 'Reductions'] as const}
+        selected={v.reductions ? 'Reductions' : 'Wind & forecast'}
+        change={(t) => v.select('Wind', t === 'Reductions' ? 'Reductions' : undefined)}
+      />
+      {v.reductions ? <ReductionSummary /> : <WindForecast />}
+    </>
+  )
+}
+
+function WindForecast() {
   const v = useVoltz()
   const fc = v.market?.windForecast ?? []
   const next = fc.filter((p) => Date.parse(p.time) > v.current)
@@ -19,7 +44,6 @@ export function WindSummary() {
   return (
     <>
       <div className="main-stat">
-        <Kicker>Great Britain</Kicker>
         <Hero
           label={v.forecast ? 'Wind forecast' : 'Metered wind'}
           value={wind !== undefined ? gw(wind) : '—'}
@@ -34,7 +58,7 @@ export function WindSummary() {
             <TickChange delta={then ? v.frame.fuels.WIND - then.fuels.WIND : undefined} />
           )}
         </Hero>
-        <p className="note">Wind farms visible to NESO meters.</p>
+        <p className="note">GB wind farms visible to NESO meters.</p>
       </div>
       <section className="wind-peak">
         <PanelHeading>Next 24 hours</PanelHeading>
@@ -67,7 +91,7 @@ export function WindSummary() {
               value={unitPower(cut.totalMw)}
               colour="var(--out)"
             />
-            <More onClick={() => v.open('cuts')}>Which farms were affected?</More>
+            <More onClick={() => v.select('Wind', 'Reductions')}>Which farms were affected?</More>
           </>
         ) : (
           <p className="note">No recent wind reductions available.</p>

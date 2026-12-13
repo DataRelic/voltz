@@ -124,7 +124,14 @@ export function validCache<K extends Key>(key: K, value: unknown): value is Feed
         r.field?.length === windLatitudes.length * windLongitudes.length,
     )
   if (key === 'plans') return data.every((r) => timed(r) && fields(r.mw))
-  if (key === 'transfers') return data.every((r) => timed(r) && Number.isFinite(r.scottishTransfer))
+  if (key === 'transfers')
+    return data.every(
+      (r) =>
+        timed(r) &&
+        Number.isFinite(r.scottishTransfer) &&
+        (r.links === undefined ||
+          (fields(r.links) && cables.every((c) => Number.isFinite(r.links[c.id])))),
+    )
   if (key === 'curtailment')
     return data.every((r) => timed(r) && Array.isArray(r.sites) && Number.isFinite(r.totalMw))
   return data.every((r) => r && Number.isFinite(Date.parse(r.date)) && Number.isFinite(r.costGbp))
@@ -164,7 +171,7 @@ export class Feeds {
   }
 
   async connect<K extends Key>(key: K, load: Read<Collections[K]>, refresh: Refresh): Promise<void> {
-    const version = key === 'regions' || key === 'balancing' ? 'v2' : 'v1'
+    const version = ['regions', 'balancing', 'transfers'].includes(key) ? 'v2' : 'v1'
     const file = path.join(this.dir, version + '-' + key + '.json')
     try {
       const cached: unknown = JSON.parse(await readFile(file, 'utf8'))

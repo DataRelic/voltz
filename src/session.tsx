@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { CYCLE, HOUR, STALE, type Snapshot } from '../shared/snapshot.ts'
 import { initialQuarter } from '../shared/bills.ts'
 import { findAt, historyEnding } from '../shared/power.ts'
+import { compareReductions, farmLocations } from '../shared/reductions.ts'
 import type { Area } from '../shared/context.ts'
 import type { Station, StationFuel } from '../shared/stations.ts'
 import type { GridFrame } from '../shared/grid.ts'
@@ -12,8 +13,14 @@ export type FuelFilter = StationFuel | 'all' | 'anyWind'
 export type CountryFilter = Station['country'] | 'All GB'
 export type CostView = 'Markets' | 'Balancing' | 'Network'
 export type Dialog = 'sources' | 'regions' | 'cuts' | 'cables' | 'balances' | 'trade' | 'bills' | null
-const initialScene = () =>
-  scenes.find((s) => s.toLowerCase() === location.hash.slice(1).toLowerCase()) ?? scenes[0]
+const page = () => location.hash.slice(1).toLowerCase()
+const initialScene = () => {
+  if (page() === 'reductions') return 'Wind'
+  if (['network', 'balancing'].includes(page())) return 'Costs'
+  return scenes.find((s) => s.toLowerCase() === page()) ?? scenes[0]
+}
+const initialCostView = (): CostView =>
+  page() === 'network' ? 'Network' : page() === 'balancing' ? 'Balancing' : 'Markets'
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 export const TOUR_TIME = 30000
 export function setting(name: string) {
@@ -126,7 +133,10 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
   const [withPlan, setWithPlan] = useState(false)
   const [query, setQuery] = useState('')
   const [windSite, setWindSite] = useState(1)
-  const [costView, setCostView] = useState<CostView>('Markets')
+  const [costView, setCostView] = useState<CostView>(initialCostView)
+  const [reductions, setReductions] = useState(() => page() === 'reductions')
+  const [cutTime, setCutTime] = useState<string>()
+  const [farmCode, setFarmCode] = useState<string>()
   const [costDate, setCostDate] = useState<string>()
   const [boundary, setBoundary] = useState<string>()
   const [month, setMonth] = useState<number>()
@@ -140,6 +150,13 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
   const [motion, setMotion] = useState(() => !reducedMotion() && setting('motion') !== 'off')
   const [focus, setFocus] = useState<{ lon: number; lat: number; zoom: number } | null>(null)
   const feeds = data.feeds
+  const reductionsData = useMemo(
+    () => compareReductions(feeds.curtailment?.data ?? [], feeds.transfers?.data ?? []),
+    [feeds.curtailment, feeds.transfers],
+  )
+  const farms = useMemo(() => farmLocations(stations), [stations])
+  const cut = reductionsData.events.find((c) => c.time === cutTime) ?? reductionsData.events.at(-1)
+  const farm = cut?.sites.find((s) => s.code === farmCode) ?? cut?.sites[0]
   const grid = feeds.grid!.data
   const current = Date.parse(latest.time)
   const frames = useMemo(() => historyEnding(grid, current), [grid, current])
@@ -177,7 +194,7 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
     setPlaying(false)
   }, [])
   const select = useCallback(
-    (next: Scene) => {
+    (next: Scene, subview?: 'Reductions' | CostView) => {
       setTour(false)
       setPlaying(false)
       setScene(next)
@@ -193,17 +210,24 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
       setMonth(undefined)
       setCostDate(undefined)
       setBoundary(undefined)
-      setCostView('Markets')
-      if (next === 'Bills' || (cursor !== null && cursor > current)) setCursor(null)
+      setReductions(subview === 'Reductions')
+      setCutTime(undefined)
+      setFarmCode(undefined)
+      setCostView(subview && subview !== 'Reductions' ? subview : 'Markets')
+      if (next === 'Bills' || subview || (cursor !== null && cursor > current)) setCursor(null)
       if (window.innerWidth <= 960) window.scrollTo(0, 0)
-      if (location.hash !== '#' + next.toLowerCase())
-        window.history.replaceState(null, '', '#' + next.toLowerCase())
+      const path = (subview && subview !== 'Markets' ? subview : next).toLowerCase()
+      if (location.hash !== '#' + path) window.history.replaceState(null, '', '#' + path)
     },
     [current, cursor, resetMap],
   )
   useEffect(() => {
     function handle() {
-      select(initialScene())
+      const route = initialScene()
+      select(
+        route,
+        page() === 'reductions' ? 'Reductions' : route === 'Costs' ? initialCostView() : undefined,
+      )
     }
     window.addEventListener('hashchange', handle)
     return () => window.removeEventListener('hashchange', handle)
@@ -227,6 +251,9 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
       setCostDate(undefined)
       setBoundary(undefined)
       setCostView('Markets')
+      setReductions(false)
+      setCutTime(undefined)
+      setFarmCode(undefined)
       resetMap()
     }
     remember('tour', tour ? 'off' : 'on')
@@ -239,6 +266,11 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
     }
     window.addEventListener('scroll', onScroll)
     const handle = window.setTimeout(() => {
+      if (scene === 'Wind' && !reductions && reductionsData.events.length) {
+        setReductions(true)
+        resetMap()
+        return
+      }
       if (scene === 'Costs' && costView === 'Markets') {
         setCostView('Balancing')
         return
@@ -249,6 +281,7 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
       }
       const next = scenes[(scenes.indexOf(scene) + 1) % scenes.length]
       setScene(next)
+      setReductions(false)
       resetMap()
       setCostView('Markets')
     }, TOUR_TIME)
@@ -256,7 +289,7 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
       window.clearTimeout(handle)
       window.removeEventListener('scroll', onScroll)
     }
-  }, [scene, costView, tour, resetMap])
+  }, [scene, costView, tour, resetMap, reductions, reductionsData.events.length])
 
   useEffect(() => {
     if (!playing) return
@@ -383,7 +416,23 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
     windSite,
     setWindSite,
     costView,
-    setCostView,
+    setCostView: (next: CostView) => {
+      interrupt()
+      setCostView(next)
+      window.history.replaceState(null, '', '#' + (next === 'Markets' ? 'costs' : next.toLowerCase()))
+    },
+    reductions,
+    reductionsData,
+    cut,
+    farms,
+    farm,
+    setFarmCode,
+    chooseCut: (time?: string) => {
+      interrupt()
+      setCutTime(time)
+      setFarmCode(undefined)
+      setNeighbour(undefined)
+    },
     costDate,
     setCostDate,
     boundary,

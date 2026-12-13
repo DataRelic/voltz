@@ -6,6 +6,7 @@ import { ResourceStatus } from '../components/Atoms.tsx'
 import { constrained, home, locate, viewport, zoomAt, type Camera, type Dimensions } from './camera.ts'
 import { BoundaryMap } from './BoundaryMap.tsx'
 import { CableMap } from './Cables.tsx'
+import { ReductionLayer } from './ReductionLayer.tsx'
 import {
   closestStation,
   DemandLayer,
@@ -45,7 +46,7 @@ const centre = ([x, y]: Point, [a, b]: Point): Point => [(x + a) / 2, (y + b) / 
 export function Atlas() {
   const v = useVoltz()
   const network = v.scene === 'Costs' && v.costView === 'Network'
-  const layer = network ? 'Generation' : v.scene
+  const layer = v.reductions ? 'Flows' : network ? 'Generation' : v.scene
   const { ref, dimensions } = useSize()
   const [camera, set] = useState<Camera>(() => home(layer))
   const [hover, setHover] = useState<SitePoint>()
@@ -56,8 +57,8 @@ export function Atlas() {
   const view = useMemo(() => viewport(dimensions, layer, camera), [dimensions, layer, camera])
   const display = useRef(view)
   display.current = view
-  const flow = v.scene === 'Flows' || (v.scene === 'Costs' && !network)
-  const wind = v.scene === 'Wind'
+  const flow = v.reductions || v.scene === 'Flows' || (v.scene === 'Costs' && !network)
+  const wind = v.scene === 'Wind' && !v.reductions
   const stations = v.scene === 'Generation'
   const bills = v.scene === 'Bills'
   const demand = v.scene === 'Demand'
@@ -66,7 +67,8 @@ export function Atlas() {
     [stations, view, v.filtered],
   )
   const needsData =
-    (stations && !v.stations.length) || ((bills || demand) && !Object.keys(v.shapes).length)
+    ((stations || v.reductions) && !v.stations.length) ||
+    ((bills || demand) && !Object.keys(v.shapes).length)
   useLayoutEffect(() => {
     if (v.focus) {
       const [cx, cy] = project(v.focus.lon, v.focus.lat)
@@ -115,7 +117,8 @@ export function Atlas() {
     if (points.size === 0) drag.current.distance = 0
     points.set(e.pointerId, local(e.currentTarget, e.clientX, e.clientY))
     v.interrupt()
-    if (!target.closest('.wire-hit,.region-shape')) e.currentTarget.setPointerCapture(e.pointerId)
+    if (!target.closest('.wire-hit,.region-shape,.cut-pin'))
+      e.currentTarget.setPointerCapture(e.pointerId)
   }
   function move(e: PointerEvent<HTMLElement>) {
     const p = local(e.currentTarget, e.clientX, e.clientY)
@@ -170,7 +173,7 @@ export function Atlas() {
   return (
     <section
       ref={ref}
-      aria-label={v.scene + ' map'}
+      aria-label={v.reductions ? 'Wind reductions and matching cable flows' : v.scene + ' map'}
       className={
         'atlas' +
         (camera.zoom <= 1 && !v.expanded ? ' can-scroll' : '') +
@@ -194,7 +197,7 @@ export function Atlas() {
         }
       }}
       onDoubleClick={(e) => {
-        if (!(e.target as Element).closest('button,.wire-hit,.region-shape,input'))
+        if (!(e.target as Element).closest('button,.wire-hit,.region-shape,.cut-pin,input'))
           set(zoomAt(view, 1.52, local(e.currentTarget, e.clientX, e.clientY)))
       }}
     >
@@ -220,6 +223,7 @@ export function Atlas() {
           {v.showPlaces && !network && <Places view={view} />}
           {network && <BoundaryMap view={view} />}
           {flow && <CableMap view={view} />}
+          {v.reductions && <ReductionLayer view={view} />}
           {stations && <StationLayer view={view} points={points} hovered={hover} />}
           {wind && <WindLayer view={view} />}
           {demand && <DemandLayer view={view} />}

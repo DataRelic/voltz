@@ -14,6 +14,7 @@ The app opens on Generation. The default tour moves on every 30 seconds. Interac
 - **Flows** combines ten metered cables into seven neighbour labels. Each label spells out the net direction. Mint arrows point into GB and orange arrows point out. Choose a neighbour for individual cable readings and energy totals. Scrub or replay the last 24 hours.
 - **Demand** shows observed national demand, the next day’s forecast peak and a separately dated Scottish transfer. Select a nation or distribution area to inspect the modelled mix consumed there.
 - **Wind** uses hourly winds at 120 metres and metered output from GB wind farms. Follow the dashed forecast into tomorrow or inspect the latest reported wind reductions.
+- **[Reductions](https://voltz-dev.datarelic.dev/#reductions)** matches each half hour of reported wind cuts to the same period’s Scottish transfer and ten interconnectors. Choose a bar or farm to investigate it. The comparison shows what coincided without assuming one event caused the other.
 - **Costs** separates wholesale estimates, reported balancing costs, and actions to manage transmission constraints. Choose a day or boundary to investigate the network figures.
 - **Bills** compares the same annual electricity usage across all 14 distribution areas. Change the annual kWh and price cap period to separate the standing charge from the cost of electricity used.
 

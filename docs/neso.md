@@ -35,3 +35,11 @@ The nationwide [Constraint Breakdown](https://www.neso.energy/data-portal/constr
 The balancing component breakdown preserves all six signed amounts. For example, on 6 December 2026 the energy imbalance entry was negative. The six-category subtotal was therefore smaller than the costs of managing network constraints on that date.
 
 Map paths use [NESO’s schematic reference map](https://api.neso.energy/dataset/f0055054-c55c-4068-a01c-61da4334e58f/resource/29d824c5-9ea9-4520-943d-3e61913cd8ff/download/map.png). A boundary represents a group of limits across part of the network. The six reported boundaries are a subset, and the map deliberately shows no individual circuits. See [NESO’s boundary descriptions](https://www.neso.energy/document/382271/download#page=12) for additional context.
+
+## Matching cuts with imports
+
+The Reductions view joins the wind BOA and [Demand Data Update](https://www.neso.energy/data-portal/daily-demand-update/demand_data_update) releases at the same UTC settlement start. It uses only actual observations. Each of the ten signed interconnector columns maps to its Elexon cable identifier. The units are half-hour average MW. A missing cable suppresses the entire trade comparison for that period but leaves its other readings available. There is no fallback to the five-minute live series.
+
+The count of matched periods includes half hours with at least one reported negative wind action and all ten interconnector values. Positive GB net imports mean that imports exceeded exports across these cables during the half hour. A gap on the timeline means no recorded reduction is available. The map shows sites matched to the published codes through the unit register, station catalogue and selected additional matches in `shared/reductions.ts`. Unlocated sites still appear in the ranking. The total includes all recorded reductions, including sites outside the top ten.
+
+These figures show when reductions and imports coincided. Assessing avoidable expenditure requires the cost of a feasible alternative dispatch, including transmission limits, location, availability and contracted terms. A simple overlap cannot identify it.

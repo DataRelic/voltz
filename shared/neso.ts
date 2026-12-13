@@ -9,6 +9,8 @@ export interface TransferFrame {
   /** NESO outturn estimates for generation embedded in distribution networks. */
   embeddedWind: number
   embeddedSolar: number
+  /** All ten half-hourly GB cable readings, if complete. Positive means into GB. */
+  links?: Record<string, number>
 }
 
 export interface CurtailmentSite {

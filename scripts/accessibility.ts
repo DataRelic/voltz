@@ -24,6 +24,7 @@ try {
     'Generation',
     'Demand',
     'Wind',
+    'Reductions',
     'Costs',
     'Balancing',
     'Network',
@@ -31,7 +32,7 @@ try {
     'Sources',
   ]) {
     if (name === 'Sources') await page.locator('.sources-button').click()
-    else if (['Balancing', 'Network'].includes(name))
+    else if (['Reductions', 'Balancing', 'Network'].includes(name))
       await page.locator('.tabs button').filter({ hasText: name }).click()
     else await page.locator('nav>button').filter({ hasText: name }).click()
     await page.evaluate(() => document.fonts.ready)

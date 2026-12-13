@@ -35,6 +35,7 @@ import { FlowRight, FlowSummary } from './scenes/Flows.tsx'
 import { GenerationSummary, StationFinder } from './scenes/Generation.tsx'
 import { DemandMix, DemandSummary } from './scenes/Demand.tsx'
 import { WindSites, WindSummary } from './scenes/Wind.tsx'
+import { ReductionSites } from './scenes/Reductions.tsx'
 import { NetworkDetails, CostSummary, DailyCosts, MarketRight, MonthlyChart } from './scenes/Costs.tsx'
 import { BillRanking, BillSummary } from './scenes/Bills.tsx'
 
@@ -104,7 +105,8 @@ function FullScreen() {
 
 function Header() {
   const v = useVoltz()
-  const published = v.scene === 'Bills' || (v.scene === 'Costs' && v.costView !== 'Markets')
+  const published =
+    v.reductions || v.scene === 'Bills' || (v.scene === 'Costs' && v.costView !== 'Markets')
   const status = v.offline
     ? 'Offline'
     : v.forecast
@@ -150,7 +152,11 @@ function Header() {
           className={'health ' + status.toLowerCase()}
           onClick={() => (v.live ? v.open('sources') : v.now())}
           title={
-            v.live ? 'Source status · grid period ' + atTime(v.current) : 'Return to the latest reading'
+            v.reductions
+              ? 'Reported half hours · View data sources'
+              : v.live
+                ? 'Source status · grid period ' + atTime(v.current)
+                : 'Return to the latest reading'
           }
         >
           <i />
@@ -167,7 +173,7 @@ function Header() {
         >
           <span className="tour-icon">
             <svg
-              key={v.scene + v.costView + v.tour}
+              key={v.scene + v.costView + v.reductions + v.tour}
               viewBox="0 0 26 26"
               className="tour-clock"
               style={css({ '--duration': TOUR_TIME + 'ms' })}
@@ -232,9 +238,24 @@ function Insight() {
         Electricity only · Rates vary by distribution area, payment method and meter.
       </button>
     )
-  if (v.scene === 'Wind' && cuts)
+  if (v.reductions) {
+    const { matched, netImports } = v.reductionsData
     return (
       <button className="insight" onClick={() => v.open('cuts')}>
+        <Wind />
+        {matched
+          ? 'GB was a net importer in ' +
+            netImports +
+            ' of ' +
+            matched +
+            ' matched half hours with wind cuts.'
+          : 'NESO publishes wind reductions after delivery. View the method.'}
+      </button>
+    )
+  }
+  if (v.scene === 'Wind' && cuts)
+    return (
+      <button className="insight" onClick={() => v.select('Wind', 'Reductions')}>
         <Wind />
         NESO recorded a {unitPower(cuts.totalMw)} wind reduction for the half hour starting{' '}
         {atTime(cuts.time)}.
@@ -295,11 +316,20 @@ function Footer() {
     <footer>
       <span className="stamp">
         <span className="dot" />
-        GB data{' '}
-        <strong>
-          {gbTime(v.current)} {zone(v.current)}
-        </strong>
-        <span>· 5 min</span>
+        {v.reductions ? (
+          <>
+            NESO <strong>{v.cut ? atTime(v.cut.time) + ' ' + zone(v.cut.time) : 'Pending'}</strong>{' '}
+            <span>· 30 min</span>
+          </>
+        ) : (
+          <>
+            GB data{' '}
+            <strong>
+              {gbTime(v.current)} {zone(v.current)}
+            </strong>
+            <span>· 5 min</span>
+          </>
+        )}
       </span>
       <Insight />
       <button
@@ -319,7 +349,13 @@ function Display(props: Loaded) {
   const balance = v.scene === 'Costs' && v.costView === 'Balancing'
   const { summary: Summary, detail } = panels[v.scene]
   const network = v.scene === 'Costs' && v.costView === 'Network'
-  const Detail = balance ? DailyCosts : network ? NetworkDetails : detail
+  const Detail = v.reductions
+    ? ReductionSites
+    : balance
+      ? DailyCosts
+      : network
+        ? NetworkDetails
+        : detail
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || v.dialog) return
@@ -346,6 +382,7 @@ function Display(props: Loaded) {
           'monitor scene-' +
           v.scene +
           (v.expanded ? ' expanded' : '') +
+          (v.reductions ? ' reductions' : '') +
           (balance ? ' balances' : network ? ' constraints' : '') +
           (v.motion ? '' : ' still')
         }
@@ -353,7 +390,7 @@ function Display(props: Loaded) {
         <Header />
         <main
           className="stage"
-          key={v.scene + (balance ? 'Balance' : network ? 'Network' : '')}
+          key={v.scene + (v.reductions ? 'Reductions' : balance ? 'Balance' : network ? 'Network' : '')}
           onPointerDownCapture={v.interrupt}
           onKeyDownCapture={v.interrupt}
         >

@@ -279,6 +279,31 @@ async function annualRows(
   return rows
 }
 
+// Match NESO's column names to the cable IDs used by the live Elexon map.
+// Each value here is the average for one settlement period, not a live sample.
+export const transferCodes: Record<string, string> = {
+  IFA_FLOW: 'INTFR',
+  IFA2_FLOW: 'INTIFA2',
+  BRITNED_FLOW: 'INTNED',
+  MOYLE_FLOW: 'INTIRL',
+  EAST_WEST_FLOW: 'INTEW',
+  NEMO_FLOW: 'INTNEM',
+  NSL_FLOW: 'INTNSL',
+  ELECLINK_FLOW: 'INTELEC',
+  VIKING_FLOW: 'INTVKL',
+  GREENLINK_FLOW: 'INTGRNL',
+}
+
+function halfHourLinks(row: CsvRow) {
+  const links: Record<string, number> = {}
+  for (const [field, id] of Object.entries(transferCodes)) {
+    const flow = readNumber(row[field])
+    if (!Number.isFinite(flow)) return
+    links[id] = flow
+  }
+  return links
+}
+
 export async function fetchTransfers(now = new Date()): Promise<TransferFrame[]> {
   const today = dayNumber(tradingDate.format(now))
   const rows = await csvRows(TRANSFER_URL, [
@@ -310,8 +335,10 @@ export async function fetchTransfers(now = new Date()): Promise<TransferFrame[]>
       continue
 
     const time = new Date(start).toISOString()
+    const links = halfHourLinks(row)
     frames.set(time, {
       time,
+      ...(links && { links }),
       scottishTransfer,
       demand,
       englandWalesDemand,

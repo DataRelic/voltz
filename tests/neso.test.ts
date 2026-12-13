@@ -178,3 +178,35 @@ test('cost downloads retain signed GBP figures, require complete balancing days 
     { date: '2026-10-26', boundary: 'SEIMP', costGbp: -12 },
   ])
 })
+
+test('transfer actuals carry complete, signed cable sets only, independent of CSV order', async (t) => {
+  const header =
+    TRANSFER_HEADER +
+    ',GREENLINK_FLOW,BRITNED_FLOW,IFA2_FLOW,IFA_FLOW,EAST_WEST_FLOW,NEMO_FLOW,MOYLE_FLOW,VIKING_FLOW,ELECLINK_FLOW,NSL_FLOW'
+  mockFetch(t, () =>
+    csv(
+      header,
+      '2026-12-13,15,A,23795,22303,2727,0,4312,-513,887,566,755,-82,931,-206,-270,155,-930',
+      '2026-12-13,16,A,24321,23001,2727,0,4312,-513,887,566,755,-82,931,-206,-270,,-930',
+      '2026-12-13,17,A,24321,23001,2727,0,4312,0,0,0,0,0,0,0,0,0,0',
+      '2026-12-13,18,F,24321,23001,2727,0,4312,0,0,0,0,0,0,0,0,0,0',
+    ),
+  )
+  const observations = await fetchTransfers(new Date('2026-12-13T23:59:59Z'))
+  assert.equal(observations.length, 3)
+  assert.deepEqual(observations[0].links, {
+    INTFR: 755,
+    INTIFA2: 566,
+    INTNED: 887,
+    INTIRL: -206,
+    INTEW: -82,
+    INTNEM: 931,
+    INTNSL: -930,
+    INTELEC: 155,
+    INTVKL: -270,
+    INTGRNL: -513,
+  })
+  assert.equal(observations[1].links, undefined)
+  assert.equal(observations[1].scottishTransfer, 4312)
+  assert.deepEqual(Object.values(observations[2].links!), Array(10).fill(0))
+})

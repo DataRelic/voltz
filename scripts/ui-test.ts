@@ -3,7 +3,8 @@ import { chromium, type Page, type Locator } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
 import type { Snapshot } from '../shared/snapshot.ts'
 import { annualBill } from '../shared/bills.ts'
-import { money } from '../src/format.ts'
+import { money, atTime, num } from '../src/format.ts'
+import { netFor, neighbours } from '../shared/power.ts'
 
 const base = new URL(process.argv[2] ?? 'http://127.0.0.1:5173/')
 const capture = process.env.VOLTZ_SCREENSHOTS
@@ -208,6 +209,44 @@ async function main() {
   }
   if (snapshot.feeds.curtailment?.data.length) {
     await button(p, 'Which farms were affected?').click()
+    await p.locator('.reductions .cut-row').first().waitFor()
+    assert.equal(new URL(p.url()).hash, '#reductions')
+    const last = snapshot.feeds.curtailment.data.at(-1)!
+    const transfer = snapshot.feeds.transfers?.data.find((f) => f.time === last.time)
+    assert.ok(
+      (await p.locator('.cut-timeline input').getAttribute('aria-valuetext'))?.startsWith(
+        atTime(last.time),
+      ),
+    )
+    if (transfer?.links) {
+      for (const n of neighbours) {
+        const net = netFor({ links: transfer.links }, n)
+        const label = p.locator('.country-label.' + n.slug)
+        assert.equal(
+          await label.locator('.flow-direction').innerText(),
+          net > 0 ? 'Into GB' : net < 0 ? 'Out of GB' : 'No net flow',
+        )
+        assert.equal(
+          (await label.locator('.map-flow').innerText()).replace(/\s/g, ''),
+          num(Math.abs(net)) + 'MW',
+        )
+      }
+      await p.locator('.country-label.fr').click()
+      assert.equal(await p.locator('dialog .cable-value').count(), 10)
+      assert.equal(await p.locator('dialog .cable-row.marked').count(), 3)
+      assert.match(await p.locator('dialog').innerText(), /NESO half-hour averages/)
+      await close(p)
+    }
+    if (snapshot.feeds.curtailment.data.length > 1) {
+      const stamp = await p.locator('.stamp').innerText()
+      await button(p, 'Previous wind reduction').click()
+      assert.notEqual(await p.locator('.stamp').innerText(), stamp)
+      await p.locator('.cut-timeline input').press('ArrowRight')
+      assert.equal(await p.locator('.stamp').innerText(), stamp)
+      await p.locator('.cut-timeline input').press('Home')
+      await button(p, 'Latest').click()
+    }
+    await button(p, 'How to read these figures').click()
     await p
       .locator('dialog')
       .getByText(/MW turned down/)
@@ -249,12 +288,13 @@ async function main() {
       'Generation',
       'Demand',
       'Wind',
+      'Reductions',
       'Costs',
       'Balancing',
       'Network',
       'Bills',
     ]) {
-      if (['Balancing', 'Network'].includes(name)) await button(p, name).click()
+      if (['Reductions', 'Balancing', 'Network'].includes(name)) await button(p, name).click()
       else await scene(p, name)
       await p.waitForTimeout(90)
       await layout(p)
@@ -299,9 +339,19 @@ async function resilience() {
   await p.reload()
   await p.locator('.health.delayed').waitFor()
   assert.equal(await p.locator('.country-label').count(), 7)
-  for (const name of ['Generation', 'Demand', 'Wind', 'Costs', 'Balancing', 'Network', 'Bills']) {
-    if (['Balancing', 'Network'].includes(name)) await button(p, name).click()
+  for (const name of [
+    'Generation',
+    'Demand',
+    'Wind',
+    'Reductions',
+    'Costs',
+    'Balancing',
+    'Network',
+    'Bills',
+  ]) {
+    if (['Reductions', 'Balancing', 'Network'].includes(name)) await button(p, name).click()
     else await scene(p, name)
+    if (name === 'Reductions') assert.equal(await p.locator('.cable').count(), 0)
     assert.doesNotMatch(await p.locator('.monitor').innerText(), /NaN|undefined/)
   }
   await p.close()

@@ -185,13 +185,14 @@ export const neighbours: Neighbour[] = [
 ]
 export const cables = neighbours.flatMap((n) => n.cables)
 export const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
-export function exchange(frame: GridFrame) {
+export function exchange(frame: Pick<GridFrame, 'links'>) {
   const values = Object.values(frame.links)
   const incoming = sum(values.filter((n) => n > 0)),
     outgoing = -sum(values.filter((n) => n < 0))
   return { incoming, outgoing, net: incoming - outgoing }
 }
-export const netFor = (d: GridFrame, n: Neighbour) => sum(n.cables.map((c) => d.links[c.id]))
+export const netFor = (d: Pick<GridFrame, 'links'>, n: Neighbour) =>
+  sum(n.cables.map((c) => d.links[c.id]))
 export function output(d: GridFrame) {
   return sum(Object.values(d.fuels).filter((n) => n > 0))
 }

@@ -68,6 +68,14 @@ export function CableMap({ view }: { view: View }) {
   const [hover, setHover] = useState<string>()
   const picked = hover ?? v.neighbour
   const markets = v.scene === 'Costs'
+  const links = v.reductions ? v.cut?.transfer?.links : v.frame.links
+  if (!links) return null
+  const choose = (slug: string) => {
+    if (v.reductions) {
+      v.setNeighbour(slug)
+      v.open('cables')
+    } else v.showLink(slug)
+  }
   const scale = view.scale
   const tiny = scale < 0.36
   const pad = tiny ? 40 : 48
@@ -78,7 +86,7 @@ export function CableMap({ view }: { view: View }) {
           {neighbours.map((n) => (
             <g key={n.slug} className={picked && picked !== n.slug ? 'dimmed' : ''}>
               {n.cables.map((c) => {
-                const mw = v.frame.links[c.id],
+                const mw = links[c.id],
                   colour = flowColour(mw)
                 const route = curve(c, view, mw > 0)
                 const { d, a, b, length } = route
@@ -121,7 +129,7 @@ export function CableMap({ view }: { view: View }) {
                       d={d}
                       onPointerEnter={() => setHover(n.slug)}
                       onPointerLeave={() => setHover(undefined)}
-                      onClick={() => v.showLink(n.slug)}
+                      onClick={() => choose(n.slug)}
                     >
                       <title>
                         {c.name +
@@ -139,7 +147,7 @@ export function CableMap({ view }: { view: View }) {
         </svg>
       )}
       {neighbours.map((n) => {
-        const net = netFor(v.frame, n)
+        const net = netFor({ links }, n)
         const point = view.xy(n.label)
         if (!view.visible(point, -30)) return null
         const info = n.zone && v.feeds[n.zone]?.data
@@ -181,7 +189,7 @@ export function CableMap({ view }: { view: View }) {
             onBlur={() => setHover(undefined)}
             onPointerEnter={() => setHover(n.slug)}
             onPointerLeave={() => setHover(undefined)}
-            onClick={() => v.showLink(n.slug)}
+            onClick={() => choose(n.slug)}
             aria-pressed={v.neighbour === n.slug}
             style={{ ...locate(pos), ...css({ '--accent': flowColour(net) }) }}
           >

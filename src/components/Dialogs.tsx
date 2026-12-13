@@ -11,7 +11,6 @@ import {
   sum,
 } from '../../shared/power.ts'
 import { HOUR, CYCLE } from '../../shared/snapshot.ts'
-import { units } from '../../shared/units.ts'
 import { annualBill, quarters } from '../../shared/bills.ts'
 import { benchmarkSource } from '../../shared/benchmark.ts'
 import { FlowIcon, flowColour, flowDirection, Kicker, LineItem, More, Trace } from './Atoms.tsx'
@@ -48,7 +47,10 @@ export function Dialogs() {
     balances: Balances,
     bills: Bills,
   }[v.dialog]
-  const close = () => v.setDialog(null)
+  const close = () => {
+    if (v.reductions) v.setNeighbour(undefined)
+    v.setDialog(null)
+  }
   return (
     <dialog
       ref={ref}
@@ -82,18 +84,27 @@ export function Dialogs() {
 
 function CableTable() {
   const v = useVoltz()
+  const past = v.reductions
+  const links = past ? v.cut?.transfer?.links : v.frame.links
+  if (!links) return <p>No matching cable observations.</p>
+  const time = past ? v.cut!.time : v.time
+  const Row = past ? 'div' : 'button'
   const rows = neighbours
-    .flatMap((n) => n.cables.map((c) => ({ n, c, mw: v.frame.links[c.id] })))
-    .sort((a, b) => Math.abs(b.mw) - Math.abs(a.mw))
+    .flatMap((n) => n.cables.map((c) => ({ n, c, mw: links[c.id] })))
+    .sort(
+      (a, b) =>
+        Number(past && b.n.slug === v.neighbour) - Number(past && a.n.slug === v.neighbour) ||
+        Math.abs(b.mw) - Math.abs(a.mw),
+    )
   const { imported, exported } = linkTotals(v.frames)
   return (
     <>
       <Kicker>
-        GB end · {atTime(v.time)} {zone(v.time)}
+        GB end · {atTime(time)} {zone(time)}
       </Kicker>
       <p>
-        Five-minute average power. Each line shows the direction of metered flow and the cable’s rated
-        capacity.
+        {past ? 'NESO half-hour averages during this wind reduction.' : 'Five-minute average power.'}{' '}
+        Each line shows the direction of metered flow and the cable’s rated capacity.
       </p>
       <div className="table-head cable-row">
         <span>Link</span>
@@ -101,7 +112,11 @@ function CableTable() {
         <span>Rating</span>
       </div>
       {rows.map(({ n, c, mw }) => (
-        <button key={c.id} className="cable-row" onClick={() => v.showLink(n.slug)}>
+        <Row
+          key={c.id}
+          className={'cable-row' + (past && v.neighbour === n.slug ? ' marked' : '')}
+          onClick={past ? undefined : () => v.showLink(n.slug)}
+        >
           <span>
             {c.name}
             <small>{n.name}</small>
@@ -114,15 +129,19 @@ function CableTable() {
             <small>{flowDirection(mw)}</small>
           </div>
           <span>{num(c.capacity)} MW</span>
-          <ChevronRight size={14} />
-        </button>
+          {!past && <ChevronRight size={14} />}
+        </Row>
       ))}
-      <h3>Energy over the last 24 hours</h3>
-      <p>
-        {gw(imported)} GWh entered Britain and {gw(exported)} GWh left, across {v.frames.length} of 288
-        possible readings to {atTime(v.current + CYCLE)}. The map combines the cables for each
-        neighbour, so individual flows can cancel out.
-      </p>
+      {!past && (
+        <>
+          <h3>Energy over the last 24 hours</h3>
+          <p>
+            {gw(imported)} GWh entered Britain and {gw(exported)} GWh left, across {v.frames.length} of
+            288 possible readings to {atTime(v.current + CYCLE)}. The map combines the cables for each
+            neighbour, so individual flows can cancel out.
+          </p>
+        </>
+      )}
       <p>
         Arcs connect approximate endpoints. They show direction, not surveyed seabed routes. Northern
         Ireland operates in the all-island electricity market with Ireland.
@@ -158,13 +177,12 @@ function DatedRows({
 
 function WindCuts() {
   const v = useVoltz()
-  const recorded = v.feeds.curtailment?.data ?? []
-  const [stamp, choose] = useState<string>()
-  const d = recorded.find((r) => r.time === stamp) ?? recorded.at(-1)
+  const { events: recorded, matched, netImports, netExports } = v.reductionsData
+  const d = v.cut
   if (!d) return <p>No wind reductions in the available records.</p>
   return (
     <>
-      <DatedRows label="Reported half hour" series={recorded} time={d.time} choose={choose} />
+      <DatedRows label="Reported half hour" series={recorded} time={d.time} choose={v.chooseCut} />
       <div className="modal-metric">
         {num(d.totalMw)} <small>MW turned down</small>
       </div>
@@ -172,13 +190,36 @@ function WindCuts() {
         That works out to {num(d.totalMw / 2)} MWh over half an hour. NESO publishes these accepted
         changes to wind output after delivery.
       </p>
+      <h3>Was Britain importing at the time?</h3>
+      {d.trade ? (
+        <>
+          <LineItem label="Into GB" value={num(d.trade.incoming) + ' MW'} colour="var(--in)" />
+          <LineItem label="Out of GB" value={num(d.trade.outgoing) + ' MW'} colour="var(--out)" />
+          <LineItem
+            label={d.trade.net > 0 ? 'Net imports' : d.trade.net < 0 ? 'Net exports' : 'Net flow'}
+            value={num(Math.abs(d.trade.net)) + ' MW'}
+          />
+          <More onClick={() => v.open('cables')}>Inspect all 10 readings</More>
+        </>
+      ) : (
+        <p>The cable readings are incomplete for this period.</p>
+      )}
+      {matched > 0 && (
+        <p>
+          Between {atTime(recorded[0].time)} and {atTime(recorded.at(-1)!.time)}, {matched} of{' '}
+          {recorded.length} half hours with recorded cuts had all ten cable readings. GB was a net
+          importer in {netImports} and a net exporter in {netExports}.
+          {matched - netImports - netExports > 0 ? ' The rest were balanced.' : ''}
+        </p>
+      )}
+      <p>
+        We match NESO’s two daily releases by settlement period. A network limit in one part of Britain
+        can coincide with demand elsewhere. The data cannot tell us whether more wind generation could
+        have replaced imports.
+      </p>
       <Kicker>Largest reported reductions</Kicker>
       {d.sites.map((farm) => {
-        const site = v.stations.find(
-          (s) =>
-            units[s.id]?.some((key) => key.startsWith(farm.code + '-')) ||
-            s.bmUnitPrefix === farm.code + '-',
-        )
+        const site = v.farms.get(farm.code)
         const row = (
           <LineItem
             label={site?.name ?? farm.name}

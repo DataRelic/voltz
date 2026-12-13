@@ -7,6 +7,7 @@ import { useVoltz, type Control } from '../session.tsx'
 import { css, Kicker } from './Atoms.tsx'
 import { BillControls } from '../scenes/Bills.tsx'
 import { DailyTimeline } from '../scenes/Costs.tsx'
+import { ReductionTimeline } from '../scenes/Reductions.tsx'
 import type { TimedValue } from '../../shared/grid.ts'
 
 interface Point {
@@ -100,6 +101,7 @@ function chartData({ scene, frames, market, first, current }: Control) {
 
 export function Timeline() {
   const v = useVoltz()
+  if (v.reductions) return <ReductionTimeline />
   if (v.scene === 'Bills') return <BillControls />
   if (v.scene === 'Costs' && v.costView !== 'Markets') return <DailyTimeline />
   return <Scrubber />

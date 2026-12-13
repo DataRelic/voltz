@@ -27,6 +27,8 @@ export const longDay = (date: Date | number | string) => longFormat.format(new D
 export const zone = (date: Date | number | string) =>
   zoneFormat.formatToParts(new Date(date)).find((p) => p.type === 'timeZoneName')?.value ?? 'UK'
 export const atTime = (time: Date | number | string) => gbDay(time) + ' · ' + gbTime(time)
+export const farmName = (code: string, published: string, site?: string) =>
+  code === 'DOREW' ? 'Dorenell' : (site?.replace(/ Wind Farm$/i, '') ?? published)
 export const num = (x: number) => numberFormat.format(x)
 export const gw = (mw: number) => (Math.abs(mw) / 1000).toFixed(2)
 export const unitPower = (mw: number) =>
