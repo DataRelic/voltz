@@ -1,0 +1,54 @@
+import { strict as assert } from 'node:assert'
+import { chromium } from 'playwright-core'
+import axe from 'axe-core'
+declare global {
+  interface Window {
+    axe: typeof axe
+  }
+}
+
+const base = new URL(process.argv[2] ?? 'http://127.0.0.1:5173/')
+const browser = await chromium.launch()
+const violations: string[] = []
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    reducedMotion: 'reduce',
+  })
+  page.setDefaultTimeout(10000)
+  await page.goto(new URL('#flows', base).href)
+  await page.waitForSelector('.monitor')
+  await page.evaluate(axe.source)
+  for (const name of [
+    'Flows',
+    'Generation',
+    'Demand',
+    'Wind',
+    'Costs',
+    'Balancing',
+    'Network',
+    'Bills',
+    'Sources',
+  ]) {
+    if (name === 'Sources') await page.locator('.sources-button').click()
+    else if (['Balancing', 'Network'].includes(name))
+      await page.locator('.tabs button').filter({ hasText: name }).click()
+    else await page.locator('nav>button').filter({ hasText: name }).click()
+    await page.evaluate(() => document.fonts.ready)
+    const result = await page.evaluate(async () => {
+      const engine = window.axe
+      const audit = await engine.run(document, {
+        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] },
+      })
+      return audit.violations.map(
+        (v) =>
+          v.id + ' ' + v.nodes.map((n) => n.target[0]).join(', ') + ' ' + v.nodes[0].failureSummary,
+      )
+    })
+    violations.push(...result.map((v) => name + ' ' + v))
+    console.info(name, result.length + ' violations')
+  }
+  assert.deepEqual(violations, [])
+} finally {
+  await browser.close()
+}

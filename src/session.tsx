@@ -1,0 +1,423 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { CYCLE, HOUR, STALE, type Snapshot } from '../shared/snapshot.ts'
+import { initialQuarter } from '../shared/bills.ts'
+import { findAt, historyEnding } from '../shared/power.ts'
+import type { Area } from '../shared/context.ts'
+import type { Station, StationFuel } from '../shared/stations.ts'
+import type { GridFrame } from '../shared/grid.ts'
+
+export const scenes = ['Flows', 'Generation', 'Demand', 'Wind', 'Costs', 'Bills'] as const
+export type Scene = (typeof scenes)[number]
+export type FuelFilter = StationFuel | 'all' | 'anyWind'
+export type CountryFilter = Station['country'] | 'All GB'
+export type CostView = 'Markets' | 'Balancing' | 'Network'
+export type Dialog = 'sources' | 'regions' | 'cuts' | 'cables' | 'balances' | 'trade' | 'bills' | null
+const initialScene = () =>
+  scenes.find((s) => s.toLowerCase() === location.hash.slice(1).toLowerCase()) ?? 'Flows'
+export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+export const TOUR_TIME = 30000
+export function setting(name: string) {
+  try {
+    return localStorage.getItem('voltz-' + name)
+  } catch {
+    return null
+  }
+}
+export function remember(name: string, value: string) {
+  try {
+    localStorage.setItem('voltz-' + name, value)
+  } catch {
+    /* Private browsing. */
+  }
+}
+
+async function json<T>(url: string, signal: AbortSignal): Promise<T> {
+  const response = await fetch(url, { signal, cache: 'no-cache' })
+  if (!response.ok) throw new Error('HTTP ' + response.status)
+  return response.json()
+}
+export function useSnapshot() {
+  const [data, setData] = useState<Snapshot>()
+  const [offline, setOffline] = useState(false)
+  const [clock, setClock] = useState(Date.now)
+  const [nonce, setNonce] = useState(0)
+  useEffect(() => {
+    let timer: number,
+      ctrl: AbortController | undefined,
+      disposed = false
+    let startup = 0,
+      previous = ''
+    const load = async () => {
+      window.clearTimeout(timer)
+      ctrl?.abort()
+      const current = new AbortController()
+      ctrl = current
+      let delay = 25_000
+      try {
+        const res = await fetch('/api/snapshot', {
+          signal: AbortSignal.any([current.signal, AbortSignal.timeout(12000)]),
+          cache: 'no-cache',
+        })
+        if (!res.ok) throw new Error('HTTP ' + res.status)
+        const etag = res.headers.get('etag')
+        if (!etag || etag !== previous) {
+          const state: Snapshot = await res.json()
+          if (!state.feeds || !Array.isArray(state.failed)) throw new Error('Invalid snapshot')
+          if (current.signal.aborted) return
+          setData(state)
+          if (!state.feeds.grid?.data.length || !state.feeds.market) {
+            delay = Math.min(12000, 1000 * 2 ** startup++)
+            previous = ''
+          } else previous = etag ?? ''
+        } else await res.body?.cancel()
+        setOffline(false)
+      } catch {
+        if (current.signal.aborted) return
+        setOffline(true)
+        delay = 10_000
+      }
+      if (!disposed && !current.signal.aborted) {
+        setClock(Date.now())
+        if (!document.hidden) timer = window.setTimeout(load, delay)
+      }
+    }
+    const resume = () => {
+      if (!document.hidden) void load()
+      else window.clearTimeout(timer)
+    }
+    void load()
+    document.addEventListener('visibilitychange', resume)
+    window.addEventListener('online', resume)
+    return () => {
+      disposed = true
+      ctrl?.abort()
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', resume)
+      window.removeEventListener('online', resume)
+    }
+  }, [nonce])
+  return { data, offline, clock, retry: () => setNonce((n) => n + 1) }
+}
+
+export type Loaded = {
+  data: Snapshot
+  offline: boolean
+  clock: number
+  retry: () => void
+  latest: GridFrame
+}
+export function useController({ data, offline, clock, retry, latest }: Loaded) {
+  const [scene, setScene] = useState<Scene>(initialScene)
+  const [dialog, setDialog] = useState<Dialog>(null)
+  const [tour, setTour] = useState(
+    () => !location.hash && !reducedMotion() && setting('tour') !== 'off',
+  )
+  const [cursor, setCursor] = useState<number | null>(null)
+  const [playing, setPlaying] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  const [neighbour, setNeighbour] = useState<string>()
+  const [stations, setStations] = useState<Station[]>([])
+  const [shapes, setShapes] = useState<Record<string, string>>({})
+  const [resourceError, setResourceError] = useState(false)
+  const [assetAttempt, setAssetAttempt] = useState(0)
+  const [site, setSite] = useState<Station>()
+  const [fuel, setFuel] = useState<FuelFilter>('all')
+  const [country, setCountry] = useState<CountryFilter>('All GB')
+  const [withPlan, setWithPlan] = useState(false)
+  const [query, setQuery] = useState('')
+  const [windSite, setWindSite] = useState(1)
+  const [costView, setCostView] = useState<CostView>('Markets')
+  const [costDate, setCostDate] = useState<string>()
+  const [boundary, setBoundary] = useState<string>()
+  const [month, setMonth] = useState<number>()
+  const [area, setArea] = useState<Area>('GB')
+  const [region, setRegion] = useState('GB')
+  const [usage, setUsage] = useState(2500)
+  const [quarter, setQuarter] = useState(() => initialQuarter(new Date()))
+  const [mapKey, setMapKey] = useState(0)
+  const [showPlaces, setShowPlaces] = useState(true)
+  const [showRoutes, setShowRoutes] = useState(true)
+  const [motion, setMotion] = useState(() => !reducedMotion() && setting('motion') !== 'off')
+  const [focus, setFocus] = useState<{ lon: number; lat: number; zoom: number } | null>(null)
+  const feeds = data.feeds
+  const grid = feeds.grid!.data
+  const current = Date.parse(latest.time)
+  const frames = useMemo(() => historyEnding(grid, current), [grid, current])
+  const first = Date.parse(frames[0].time)
+  const requested = cursor === null ? current : Math.max(first, cursor)
+  const frame = findAt(frames, requested) ?? latest
+  const time = Date.parse(frame.time)
+  const target = scene === 'Wind' && requested > current ? requested : time
+  const history = useMemo(() => historyEnding(grid, time), [grid, time])
+  const forecast = scene === 'Wind' && target > current
+  const delayed = clock - current > STALE || offline
+  const live = cursor === null
+  useEffect(() => {
+    const controller = new AbortController()
+    setResourceError(false)
+    Promise.all([
+      json<Station[]>('/data/stations.json', controller.signal).then(setStations),
+      json<Record<string, string>>('/data/regions.json', controller.signal).then(setShapes),
+    ]).catch(() => {
+      if (!controller.signal.aborted) setResourceError(true)
+    })
+    return () => controller.abort()
+  }, [assetAttempt])
+
+  const resetMap = useCallback(() => {
+    setFocus(null)
+    setMapKey((x) => x + 1)
+  }, [])
+  const interrupt = useCallback(() => {
+    setTour(false)
+    setPlaying(false)
+  }, [])
+  const now = useCallback(() => {
+    setCursor(null)
+    setPlaying(false)
+  }, [])
+  const select = useCallback(
+    (next: Scene) => {
+      setTour(false)
+      setPlaying(false)
+      setScene(next)
+      setDialog(null)
+      setExpanded(false)
+      setNeighbour(undefined)
+      setSite(undefined)
+      resetMap()
+      setCountry('All GB')
+      setWithPlan(false)
+      setFuel('all')
+      setQuery('')
+      setMonth(undefined)
+      setCostDate(undefined)
+      setBoundary(undefined)
+      setCostView('Markets')
+      if (next === 'Bills' || (cursor !== null && cursor > current)) setCursor(null)
+      if (window.innerWidth <= 960) window.scrollTo(0, 0)
+      if (location.hash !== '#' + next.toLowerCase())
+        window.history.replaceState(null, '', '#' + next.toLowerCase())
+    },
+    [current, cursor, resetMap],
+  )
+  useEffect(() => {
+    function handle() {
+      select(initialScene())
+    }
+    window.addEventListener('hashchange', handle)
+    return () => window.removeEventListener('hashchange', handle)
+  }, [select])
+
+  function tourSwitch() {
+    if (!tour) {
+      if (location.hash) window.history.replaceState(null, '', location.pathname + location.search)
+      window.scrollTo(0, 0)
+      setArea('GB')
+      now()
+      setDialog(null)
+      setExpanded(false)
+      setSite(undefined)
+      setNeighbour(undefined)
+      setFuel('all')
+      setCountry('All GB')
+      setWithPlan(false)
+      setQuery('')
+      setMonth(undefined)
+      setCostDate(undefined)
+      setBoundary(undefined)
+      setCostView('Markets')
+      resetMap()
+    }
+    remember('tour', tour ? 'off' : 'on')
+    setTour(!tour)
+  }
+  useEffect(() => {
+    if (!tour) return
+    const onScroll = () => {
+      if (window.scrollY > 16) setTour(false)
+    }
+    window.addEventListener('scroll', onScroll)
+    const handle = window.setTimeout(() => {
+      if (scene === 'Costs' && costView === 'Markets') {
+        setCostView('Balancing')
+        return
+      }
+      if (scene === 'Costs' && costView === 'Balancing') {
+        setCostView('Network')
+        return
+      }
+      const next = scenes[(scenes.indexOf(scene) + 1) % scenes.length]
+      setScene(next)
+      resetMap()
+      setCostView('Markets')
+    }, TOUR_TIME)
+    return () => {
+      window.clearTimeout(handle)
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [scene, costView, tour, resetMap])
+
+  useEffect(() => {
+    if (!playing) return
+    const id = window.setInterval(() => {
+      setCursor((prev) => {
+        if (prev === null) return null
+        const now = Math.max(prev, first)
+        return now + 3 * CYCLE >= current ? null : now + 3 * CYCLE
+      })
+    }, 800)
+    return () => window.clearInterval(id)
+  }, [playing, first, current])
+  useEffect(() => {
+    if (playing && cursor === null) setPlaying(false)
+  }, [cursor, playing])
+  function replay() {
+    setTour(false)
+    if (!playing && (cursor === null || cursor >= current)) setCursor(first)
+    setPlaying(!playing)
+  }
+  function seek(t: number) {
+    interrupt()
+    setCursor(t >= current && scene !== 'Wind' ? null : t === current ? null : Math.max(first, t))
+  }
+  function open(next: Dialog) {
+    interrupt()
+    setDialog(next)
+  }
+  function showStation(s: Station, zoom = true) {
+    interrupt()
+    setSite(s)
+    setExpanded(false)
+    if (zoom) setFocus({ lon: s.lon, lat: s.lat, zoom: 2.55 })
+  }
+  function showLink(code: string) {
+    interrupt()
+    setExpanded(false)
+    setNeighbour(code)
+    setDialog(null)
+  }
+  function toggleMotion() {
+    remember('motion', motion ? 'off' : 'on')
+    setMotion(!motion)
+  }
+  const plan = findAt(feeds.plans?.data, time, HOUR / 2)
+  const filtered = useMemo(() => {
+    const text = query
+      .toLowerCase()
+      .trim()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+    return stations
+      .filter(
+        (s) =>
+          (!withPlan || plan?.mw[s.id] !== undefined) &&
+          (fuel === 'all' ||
+            s.fuel === fuel ||
+            (fuel === 'anyWind' && (s.fuel === 'offshore' || s.fuel === 'wind'))) &&
+          (country === 'All GB' || s.country === country) &&
+          (!text ||
+            s.name
+              .toLowerCase()
+              .normalize('NFD')
+              .replace(/[\u0300-\u036f]/g, '')
+              .includes(text)),
+      )
+      .sort((a, b) => b.capacity - a.capacity)
+  }, [stations, query, country, fuel, withPlan, plan])
+
+  const network = feeds.network?.data.find((d) => d.date === costDate) ?? feeds.network?.data.at(-1)
+  const state = {
+    data,
+    feeds,
+    network,
+    offline,
+    clock,
+    retry,
+    current,
+    frames,
+    first,
+    frame,
+    time,
+    history,
+    forecast,
+    target,
+    live,
+    delayed,
+    latest,
+    scene,
+    select,
+    dialog,
+    open,
+    setDialog,
+    tour,
+    tourSwitch,
+    cursor,
+    now,
+    playing,
+    replay,
+    seek,
+    interrupt,
+    expanded,
+    setExpanded,
+    neighbour,
+    setNeighbour,
+    showLink,
+    stations,
+    shapes,
+    resourceError,
+    retryAssets: () => setAssetAttempt((v) => v + 1),
+    plan,
+    site,
+    setSite,
+    showStation,
+    withPlan,
+    setWithPlan,
+    fuel,
+    setFuel,
+    filtered,
+    country,
+    setCountry,
+    query,
+    setQuery,
+    windSite,
+    setWindSite,
+    costView,
+    setCostView,
+    costDate,
+    setCostDate,
+    boundary,
+    setBoundary,
+    month,
+    setMonth,
+    area,
+    setArea,
+    region,
+    setRegion,
+    usage,
+    setUsage,
+    quarter,
+    setQuarter,
+    focus,
+    setFocus,
+    mapKey,
+    resetMap,
+    showPlaces,
+    setShowPlaces,
+    showRoutes,
+    setShowRoutes,
+    motion,
+    toggleMotion,
+    market: feeds.market?.data,
+    regional: findAt(feeds.regions?.data, time, HOUR / 2),
+    weather: findAt(feeds.wind?.data, target, HOUR),
+  }
+  return state
+}
+export type Control = ReturnType<typeof useController>
+export const Session = createContext<Control | null>(null)
+export function useVoltz() {
+  const state = useContext(Session)
+  if (!state) throw new Error('Session is missing')
+  return state
+}

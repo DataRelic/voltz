@@ -1,5 +1,68 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="assets/icon.svg" width="56" height="56" alt="">
 
-# voltz
+# Voltz
 
-Created in [T3 Code](https://t3.codes).
+Voltz is a live electricity monitor for Great Britain. It follows power moving between England, Scotland, Wales and neighbouring electricity systems, then connects those readings with demand, balancing costs and the regional price of electricity.
+
+[Open the private dev app](https://voltz-dev.datarelic.dev/) on Tailscale.
+
+## Using the display
+
+The default tour moves on every 30 seconds. Interacting with the display pauses the tour. Use the Tour control to resume, or open a view directly using `#flows`, `#generation`, `#demand`, `#wind`, `#costs` or `#bills`. Reduced motion starts with the tour and animation off.
+
+- **Flows** combines ten metered cables into seven neighbour labels. Mint arrows point into GB and orange arrows point out. Choose a neighbour for individual cable readings and energy totals. Scrub or replay the last 24 hours.
+- **Generation** pairs metered GB output with a searchable atlas of 1,490 sites. Select a site for its capacity, source and any available half-hour plan. The atlas covers selected technologies and size thresholds.
+- **Demand** shows observed national demand, the next day’s forecast peak and a separately dated Scottish transfer. Select a nation or distribution area to inspect the modelled mix consumed there.
+- **Wind** uses hourly winds at 120 metres and metered output from GB wind farms. Follow the dashed forecast into tomorrow or inspect the latest reported wind reductions.
+- **Costs** separates wholesale estimates, reported balancing costs, and actions to manage transmission constraints. Choose a day or boundary to investigate the network figures.
+- **Bills** compares the same annual electricity usage across all 14 distribution areas. Change the annual kWh and price cap period to separate the standing charge from the cost of electricity used.
+
+The displayed clock and interval labels use UK time. Data sources lists both the methods and each feed’s last successful check. A live grid typically runs several minutes behind the clock. Weeks, quarters and report months are labelled separately.
+
+## Run locally
+
+Use Node.js 24.12 or newer with npm. Live readings need outbound HTTPS. The application uses public data without API keys.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [the local app](http://127.0.0.1:5173/). One Node process serves both Vite and the data API. For a production build on loopback use `npm run build` then `npm start`. The production port defaults to 8080. `HOST` and `PORT` override the listener.
+
+The first complete Elexon reading unlocks the map. The other feeds can arrive independently. Europe’s five markets are staggered to observe the source’s per-IP quota. On a cold start the last zone normally arrives in about two and a half minutes.
+
+The local cache directory defaults to `$XDG_STATE_HOME/voltz/local` or `~/.local/state/voltz/local`. Set `VOLTZ_DATA_DIR` to change it. Use a separate directory for each running instance.
+
+## Verify
+
+```sh
+npm test
+npm run build
+npm run test:ui
+npm run test:a11y
+```
+
+Unit and service tests use fixtures. Browser checks use Playwright Core with Chromium and expect the app running with live data available. If Chromium is missing, install it with `npx playwright-core install chromium`. To test another deployment, append `-- https://your-host/` to either browser command. Set `VOLTZ_SCREENSHOTS=.cache/screens` to capture the interface checks. The browser tests simulate a network failure in one isolated page. They leave the server and stored data alone.
+
+## Runtime
+
+- `server/index.ts` serves a compiled React frontend and starts independent data collectors. The production runtime only needs Node and `csv-parse`.
+- `GET /api/snapshot` serves the latest successful feed values, fetch times and any retrying sources. The client revalidates every 25 seconds while visible. ETags and gzip keep unchanged reads small.
+- `GET /healthz` reports process health, grid freshness, interval start, source count and failed feeds. The service stays available during upstream outages. The grid status changes to `delayed` after 20 minutes.
+- The server writes each feed atomically to persistent storage. A failed refresh retains its last successful reading and timestamp. Feed queries run on a schedule so adding displays does not increase traffic to data providers.
+- The geographic image, projection, station catalogue and fonts are local. No third-party tiles or analytics are fetched by the browser.
+
+## Deployment
+
+Follow [the project instructions](AGENTS.md). On Coretex, read `coretex-agent-deploy --guide` and run `./deploy dev` on the dev branch. The script takes the environment lock, builds and tests a uniquely tagged image, starts the Compose service, exposes it through Coretex and checks HTTPS. A named volume keeps readings across updates. The app binds only to the assigned host loopback port and uses `unless-stopped` for restarts. The owner controls promotion and publication.
+
+## Data and maintenance
+
+- [GB power and market readings](docs/grid.md)
+- [NESO transfers, curtailment and balancing costs](docs/neso.md)
+- [Wind, consumption, prices, household rates, cartography and refresh notes](docs/context.md)
+- [Station catalogue, thresholds, corrections and rebuild](docs/stations.md)
+- [Bundled software and font licences](public/LICENSES.txt)
+
+Contains BMRS data © Elexon Limited copyright and database right 2026. [Supported by National Energy SO Open Data](https://www.neso.energy/data-portal/neso-open-licence). Further attributions and licence links are in the app’s Data sources dialog.

@@ -1,0 +1,20 @@
+# GB electricity data
+
+The server reads Elexon Insights at `https://data.elexon.co.uk/bmrs/api/v1`. The requests use public HTTPS without credentials and have an eight-second deadline per endpoint, including response body reads. [Elexon API documentation](https://bmrs.elexon.co.uk/api-documentation/endpoint)
+
+| Output | Endpoint | Meaning |
+| --- | --- | --- |
+| `GridFrame[]` | `/datasets/FUELINST` | About 25 hours of five-minute observed average MW. Fuel codes go in `fuels`, including negative `PS` for pumping. Individual `INT*` codes go in `links`, with positive imports into GB and negative exports. |
+| `demand` | `/datasets/INDO` | About 25 hours of observed initial national demand, in half-hour average MW. National demand excludes demand from interconnectors, station transformers and pumped storage. |
+| `price` | `/datasets/MID?dataProviders=APXMIDP` | Up to 25 hours of the APX short-term wholesale index in GBP/MWh per half-hour settlement period. Positive reported trading volume is required. Zero and negative prices with volume are valid. |
+| `frequency` | `/system/frequency` | Ten minutes of system frequency measurements in Hz, available at 15-second granularity. |
+| `demandForecast` | `/forecast/demand/day-ahead/latest` | Up to 24 hours ahead of the national demand forecast, in half-hour average MW. Uses the national boundary and the `nationalDemand` field. |
+| `windForecast` | `/forecast/generation/wind/latest` | Up to 24 hours ahead of hourly wind generation forecasts in MW for wind farms with operational meters visible to NESO. |
+
+Timestamps are ISO UTC interval starts, except for frequency, which uses measurement time. The forecasts use their target times. All series are ordered oldest first. FUELINST represents operational metering and omits embedded and unmetered generation. INDO, FUELINST and their projections can therefore differ in coverage. [Generation by fuel type](https://bmrs.elexon.co.uk/generation-by-fuel-type), [Demand forecast](https://bmrs.elexon.co.uk/demand-forecast), [Wind generation](https://bmrs.elexon.co.uk/wind-generation)
+
+FUELINST and INDO use `publishDateTimeFrom` and `publishDateTimeTo` for backfill. FUELINST uses the latest complete publication for each closed interval, requiring every current Elexon fuel and link code. A new valid code is retained when it appears. If Elexon removes a required category, update the list against the BSC interface definition. Missing intervals leave gaps. `fetchGrid()` throws if no complete frames arrive or the latest interval start is more than 20 minutes old. [Elexon fuel codes](https://bscdocs.elexon.co.uk/bsc-module/interface-definition-documents/neta-interface-definition-and-design-document-part-1-interfaces-with-bsc-parties-and-their-agents)
+
+`fetchMarket()` loads five independent series in parallel. Each failed, empty or stale series returns an empty array and a `{ series, message }` warning so the caller can keep its own last-good timestamps and values for that series. The freshness limits for the most recent point are two hours for demand and price and five minutes for frequency. Demand values require a completed half hour. A published APX index can already be available for the current settlement period. Forecast values require publication by the time of the fetch and a target in the next 24 hours. [Elexon market index](https://bmrs.elexon.co.uk/balancing)
+
+Polling every two minutes is reasonable for both functions if the app shows a recent frequency trace. FUELINST publishes on a five-minute cadence and a full response is about 1.1 MB of JSON before compression. In the host check, the newest grid interval began roughly ten minutes earlier, the latest frequency measurement was about 90 seconds old, and the latest demand interval ended about 15 minutes earlier. Elexon refreshes frequency in two-minute batches. Demand and the APX index change on settlement-period timescales. Wind forecasts update up to eight times a day. [Rolling system frequency](https://bmrs.elexon.co.uk/rolling-system-frequency), [Wind forecast endpoint](https://bmrs.elexon.co.uk/api-documentation/endpoint/forecast/generation/wind/latest)

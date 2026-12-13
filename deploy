@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd -- "$(dirname -- "$0")"
+if [[ $# != 1 || ( $1 != dev && $1 != main ) ]]; then
+    echo 'Usage: ./deploy dev|main' >&2
+    exit 2
+fi
+settings=$(coretex-agent-deploy env "$1" --port web) || exit 1
+eval "$settings"
+case " ${CORETEX_LOCK_HELD:-} " in *" $1 "*) ;; *) exec 9>"${CORETEX_SECRETS_FILE%/*}/$1.lock" && flock -n 9 || { echo "another deploy of $1 is running" >&2; exit 1; };; esac
+
+export CORETEX_PORT_WEB CORETEX_SLUG CORETEX_SECRETS_FILE CORETEX_APP_SECRETS_FILE
+revision=$(git rev-parse --short=12 HEAD)
+repository="${CORETEX_SLUG}-web"
+VOLTZ_IMAGE="$repository:$revision-$(date -u +%Y%m%d%H%M%S%N)"
+export VOLTZ_IMAGE
+
+compose=(docker compose -p "$CORETEX_SLUG" -f compose.yaml)
+"${compose[@]}" build web
+"${compose[@]}" up -d --wait --wait-timeout 80 --no-build web
+
+# The first DNS lookup must wait until Coretex has created the hostname.
+coretex-agent-deploy expose "$1" --route /=port:web --health-path /healthz
+url=${CORETEX_URL%/}
+curl -fsS --max-time 15 "$url/" --output /dev/null
+curl -fsS --max-time 15 "$url/api/snapshot" --output /dev/null
+curl -fsS --max-time 15 "$url/healthz"
+printf '\nVerified %s/\n' "$url"
+
+# Remove only older tags created by this script for the same environment.
+while IFS= read -r tag; do
+    if [[ $tag =~ ^[[:xdigit:]]{12}-[0-9]{23}$ && "$repository:$tag" != "$VOLTZ_IMAGE" ]]; then
+        docker image rm "$repository:$tag"
+    fi
+done < <(docker image ls "$repository" --format '{{.Tag}}')

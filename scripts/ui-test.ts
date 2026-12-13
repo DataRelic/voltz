@@ -1,0 +1,306 @@
+import { strict as assert } from 'node:assert'
+import { chromium, type Page, type Locator } from 'playwright-core'
+import { mkdir } from 'node:fs/promises'
+import type { Snapshot } from '../shared/snapshot.ts'
+import { annualBill } from '../shared/bills.ts'
+import { money } from '../src/format.ts'
+
+const base = new URL(process.argv[2] ?? 'http://127.0.0.1:5173/')
+const capture = process.env.VOLTZ_SCREENSHOTS
+if (capture) await mkdir(capture, { recursive: true })
+const browser = await chromium.launch()
+const errors: string[] = []
+function guard(p: Page) {
+  p.setDefaultTimeout(7500)
+  p.on('pageerror', (err) => errors.push(err.stack ?? err.message))
+  p.on('console', (message) => {
+    if (message.type() === 'error' || message.type() === 'warning')
+      errors.push(message.text().slice(0, 320))
+  })
+}
+async function shot(p: Page, label: string) {
+  if (!capture) return
+  await p.waitForTimeout(540)
+  await p.screenshot({ path: capture + '/' + label + '.png', fullPage: true })
+}
+async function layout(p: Page) {
+  const issues = await p.evaluate(() => {
+    const problems: string[] = []
+    const root = document.documentElement
+    if (root.scrollWidth > window.innerWidth) problems.push('Horizontal document overflow')
+    const desktop = window.innerWidth > 960 && window.innerHeight >= 700
+    if (desktop && root.scrollHeight > window.innerHeight) problems.push('Vertical document overflow')
+    for (const node of document.querySelectorAll<HTMLElement>('.top,.side,.timeline,.monitor')) {
+      if (node.scrollWidth > node.clientWidth + 1) problems.push(node.className + ' width')
+      if (desktop && node.scrollHeight > node.clientHeight + 1)
+        problems.push(node.className + ' height ' + (node.scrollHeight - node.clientHeight))
+    }
+    const items = [
+      ...document.querySelectorAll<HTMLElement>(
+        '.mast,nav,.tools,.map-tools,.chart-label,.time-actions,.time-lead',
+      ),
+    ]
+    for (let i = 0; i < items.length; i++) {
+      const rect = items[i].getBoundingClientRect()
+      if (rect.left < -2 || rect.right > innerWidth + 2)
+        problems.push(items[i].className + ' outside viewport')
+      for (const other of items.slice(i + 1)) {
+        const b = other.getBoundingClientRect()
+        if (
+          Math.min(b.right, rect.right) - Math.max(b.left, rect.left) > 5 &&
+          Math.min(b.bottom, rect.bottom) - Math.max(b.top, rect.top) > 5
+        )
+          problems.push(items[i].className + ' overlaps ' + other.className)
+      }
+    }
+    if (/NaN|undefined|Infinity/.test(document.body.innerText))
+      problems.push('Non-finite or missing data rendered')
+    return problems
+  })
+  assert.deepEqual(
+    issues,
+    [],
+    p.url() + ' ' + JSON.stringify(p.viewportSize()) + ' ' + issues.join(', '),
+  )
+}
+
+const button = (p: Page | Locator, name: string) => p.getByRole('button', { name, exact: true })
+async function scene(p: Page, name: string) {
+  await button(p.locator('nav'), name).click()
+  await p.locator('.scene-' + name).waitFor()
+  await p.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  )
+}
+async function close(p: Page) {
+  await p.keyboard.press('Escape')
+  await p.locator('dialog').waitFor({ state: 'detached' })
+}
+async function main() {
+  const p = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    timezoneId: 'America/New_York',
+    locale: 'en-GB',
+  })
+  guard(p)
+  const response = await p.request.get(new URL('/api/snapshot', base).href)
+  assert.ok(response.ok(), 'Snapshot unavailable')
+  const snapshot: Snapshot = await response.json()
+  const grid = snapshot.feeds.grid?.data
+  assert.ok(grid && grid.length > 1, 'Expected a grid history')
+  await p.goto(new URL('#flows', base).href)
+  await p.locator('.country-label.no').waitFor()
+  await p.evaluate(() => document.fonts.ready)
+  await p.locator('.earth img').evaluate((el: HTMLImageElement) => el.decode())
+  const imageWidth = await p.locator('.earth img').evaluate((el: HTMLImageElement) => el.naturalWidth)
+  assert.ok(imageWidth >= 3000, 'Atlas did not load')
+  assert.equal(await p.locator('.cable').count(), 10)
+  assert.equal(await p.locator('.country-label').count(), 7)
+  assert.ok(await p.locator('.ring').isVisible())
+  assert.match(await p.locator('.clock').innerText(), /GMT|BST/)
+  await layout(p)
+  await shot(p, 'flows')
+  await button(p, 'All 10 interconnectors').click()
+  assert.equal(await p.locator('dialog button.cable-row').count(), 10)
+  await p.locator('dialog button.cable-row').filter({ hasText: 'ElecLink' }).click()
+  assert.equal(await p.locator('.connection').count(), 3)
+  await shot(p, 'french-links')
+  await button(p, 'Close detail').click()
+  await p.locator('.country-label.no').click()
+  assert.match(await p.locator('.right-side').innerText(), /North Sea Link/)
+  await p.keyboard.press('Escape')
+  assert.equal(await p.locator('.connection').count(), 0)
+  await button(p, 'Map settings').click()
+  await p.getByLabel('Cables', { exact: true }).uncheck()
+  assert.equal(await p.locator('.cable').count(), 0)
+  await p.getByLabel('Cables', { exact: true }).check()
+  await p.getByLabel('Animation', { exact: true }).uncheck()
+  assert.equal(await p.locator('.current').count(), 0)
+  await p.getByLabel('Animation', { exact: true }).check()
+  await button(p, 'Close map settings').click()
+  const earth = p.locator('.earth')
+  const width = (await earth.boundingBox())!.width
+  await button(p, 'Zoom in').click()
+  assert.ok((await earth.boundingBox())!.width > width)
+  await button(p, 'Reset map').click()
+  assert.equal((await earth.boundingBox())!.width, width)
+  await button(p, 'Expand map').click()
+  assert.equal(await p.locator('.side').count(), 0)
+  await button(p, 'Restore panels').click()
+  assert.equal(await p.locator('.side').count(), 2)
+  await button(p, 'Previous five minutes').click()
+  assert.ok(await p.locator('.health.replay').isVisible())
+  const selected = await p.locator('.selected-time').innerText()
+  await scene(p, 'Generation')
+  assert.equal(await p.locator('.selected-time').innerText(), selected)
+  await button(p, 'Go live').click()
+  await scene(p, 'Flows')
+  await button(p, 'Play last 24 hours').click()
+  const scrubber = p.getByRole('slider')
+  const start = await scrubber.inputValue()
+  await p.waitForFunction(
+    (t) => Number(document.querySelector<HTMLInputElement>('.chart-track input')?.value) > Number(t),
+    start,
+  )
+  await button(p, 'Pause playback').click()
+  await scrubber.press('Home')
+  assert.equal(await scrubber.inputValue(), '0')
+  await scrubber.press('End')
+  assert.ok(await p.locator('.health.live,.health.delayed').isVisible())
+  await p.locator('.reading').filter({ hasText: 'Demand' }).click()
+  await p.locator('.demand-mix').waitFor()
+  await button(p, 'Compare the three nations').click()
+  await p.locator('dialog').waitFor()
+  assert.equal(await p.locator('.nation-grid h4').count(), 3)
+  await shot(p, 'nations')
+  await close(p)
+  await p.getByLabel('Electricity consumption area').selectOption('_P')
+  await button(p, 'See household rates here').click()
+  assert.equal(await p.locator('.hero h1').innerText(), 'Northern Scotland')
+  await button(p, 'Jan – Mar 2027').click()
+  await p.locator('#kwh').fill('3200')
+  await p.locator('#kwh').press('Enter')
+  assert.match(
+    await p.locator('.hero-value').innerText(),
+    new RegExp(money(annualBill('_P', 3200, 1).total, 0)),
+  )
+  await p.locator('.bill-row').filter({ hasText: 'London' }).click()
+  assert.equal(await p.locator('.hero h1').innerText(), 'London')
+  await button(p, 'Why do regions pay different rates?').click()
+  await p
+    .locator('dialog')
+    .getByText(/2,500 kWh/)
+    .first()
+    .waitFor()
+  await close(p)
+  await scene(p, 'Generation')
+  const search = p.getByRole('searchbox')
+  await search.fill('gwynt y mor')
+  assert.equal(await p.locator('.station-row').count(), 1)
+  await p.locator('.station-row').first().click()
+  assert.match(await p.locator('.profile-name').innerText(), /Gwynt y Môr/)
+  await shot(p, 'station')
+  await button(p, 'Back to station list').click()
+  await button(p, 'Reset').click()
+  await p.getByLabel('Country', { exact: true }).selectOption('Scotland')
+  await p.getByLabel('Fuel type', { exact: true }).selectOption('nuclear')
+  await p.locator('.station-row').filter({ hasText: 'Torness' }).click()
+  assert.match(await p.locator('.site-detail').innerText(), /1,200/)
+  if (snapshot.feeds.plans)
+    assert.match(await p.locator('.site-detail').innerText(), /Planned output|No plan/)
+  await scene(p, 'Wind')
+  assert.equal(await p.locator('.wind-marker').count(), 7)
+  await p.locator('.wind-row').filter({ hasText: 'Moray East' }).click()
+  if (snapshot.feeds.market?.data.windForecast.length) {
+    await button(p, 'See peak on map').click()
+    assert.ok(await p.locator('.health.forecast').isVisible())
+    await button(p, 'Go live').click()
+  }
+  if (snapshot.feeds.curtailment?.data.length) {
+    await button(p, 'Which farms were affected?').click()
+    await p
+      .locator('dialog')
+      .getByText(/MW turned down/)
+      .waitFor()
+    await close(p)
+  }
+  await scene(p, 'Costs')
+  await button(p, 'How this is calculated').click()
+  await p
+    .locator('dialog')
+    .getByText(/index for the matching half hour/)
+    .waitFor()
+  await close(p)
+  await button(p, 'Balancing').click()
+  await p.locator('.month').first().click()
+  assert.match(await p.locator('.main-stat').innerText(), /APRIL|April/)
+  await button(p, 'Network').click()
+  await p.locator('.boundary-label').filter({ hasText: 'SCOTEX' }).click()
+  assert.equal(await p.locator('.boundary-detail h2').innerText(), 'Scotland to England')
+  const high = button(p, 'Go to highest day')
+  if (await high.isVisible()) await high.click()
+  await button(p, 'All six boundaries').click()
+  await button(p, 'Data sources').click()
+  assert.equal(await p.locator('.source-row').count(), 16)
+  await shot(p, 'sources')
+  await close(p)
+  console.info('Interactive checks passed')
+  for (const [w, h] of [
+    [1440, 900],
+    [1280, 720],
+    [1024, 768],
+    [768, 1024],
+    [390, 844],
+    [320, 675],
+  ]) {
+    await p.setViewportSize({ width: w, height: h })
+    for (const name of [
+      'Flows',
+      'Generation',
+      'Demand',
+      'Wind',
+      'Costs',
+      'Balancing',
+      'Network',
+      'Bills',
+    ]) {
+      if (['Balancing', 'Network'].includes(name)) await button(p, name).click()
+      else await scene(p, name)
+      await p.waitForTimeout(90)
+      await layout(p)
+      if (w === 1440 || w === 390) await shot(p, w + '-' + name.toLowerCase())
+    }
+    console.info('Layouts passed at ' + w + ' × ' + h)
+  }
+  await p.close()
+}
+async function resilience() {
+  const p = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+  p.setDefaultTimeout(9000)
+  p.on('pageerror', (err) => errors.push(err.message))
+  await p.clock.install({ time: new Date() })
+  await p.goto(base.href)
+  await p.locator('.country-label.no').waitFor()
+  const tour = button(p, 'Start auto tour')
+  if (await tour.isVisible()) await tour.click()
+  await p.clock.fastForward(31000)
+  await p.locator('.scene-Generation').waitFor()
+  await scene(p, 'Flows')
+  await p.route('**/api/snapshot', (route) => route.abort('internetdisconnected'))
+  await p.clock.fastForward(26000)
+  await p.locator('.health.offline').waitFor()
+  assert.equal(await p.locator('.country-label').count(), 7)
+  await p.unroute('**/api/snapshot')
+  await p.locator('.insight.notice').click()
+  await p.locator('.health.live,.health.delayed').waitFor()
+  const real = (await (await p.request.get(new URL('/api/snapshot', base).href)).json()) as Snapshot
+  const grid = real.feeds.grid!
+  const old = grid.data.filter((f) => Date.parse(f.time) < Date.now() - 3600000)
+  assert.ok(old.length)
+  await p.route('**/api/snapshot', (route) =>
+    route.fulfill({
+      json: { feeds: { grid: { updated: grid.updated, data: old } }, failed: ['market'] },
+    }),
+  )
+  await p.reload()
+  await p.locator('.health.delayed').waitFor()
+  assert.equal(await p.locator('.country-label').count(), 7)
+  for (const name of ['Generation', 'Demand', 'Wind', 'Costs', 'Balancing', 'Network', 'Bills']) {
+    if (['Balancing', 'Network'].includes(name)) await button(p, name).click()
+    else await scene(p, name)
+    assert.doesNotMatch(await p.locator('.monitor').innerText(), /NaN|undefined/)
+  }
+  await p.close()
+  console.info('Tour, outage, retry, stale and missing feeds passed')
+}
+try {
+  await main()
+  await resilience()
+  assert.deepEqual(errors, [])
+} finally {
+  if (errors.length) console.error(errors.join('\n'))
+  await browser.close()
+}
