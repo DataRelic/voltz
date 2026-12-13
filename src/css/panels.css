@@ -473,6 +473,28 @@ button.reading:hover .reading-value {
 .connection .line-item {
   padding: 6px 0;
 }
+.connection .line-item > span {
+  display: flex;
+  gap: 2px 6px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.connection .line-item small {
+  margin: 0;
+}
+@media (min-width: 961px) and (max-height: 830px) {
+  .link-detail:has(.connection:nth-child(3)) .connection-list,
+  .link-detail:has(.connection:nth-child(3)) .division {
+    margin: 6px 0;
+  }
+  .link-detail:has(.connection:nth-child(3)) .trace {
+    height: calc(var(--u) * 32);
+    margin: 6px 0 2px;
+  }
+  .link-detail:has(.connection:nth-child(3)) .connection {
+    margin-top: 5px;
+  }
+}
 .connection .caption {
   font-size: clamp(10px, 3.6cqw, 12px);
   font-family: var(--body);

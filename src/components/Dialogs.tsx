@@ -14,7 +14,7 @@ import { HOUR, CYCLE } from '../../shared/snapshot.ts'
 import { units } from '../../shared/units.ts'
 import { annualBill, quarters } from '../../shared/bills.ts'
 import { benchmarkSource } from '../../shared/benchmark.ts'
-import { FlowIcon, flowColour, Kicker, LineItem, More, Trace } from './Atoms.tsx'
+import { FlowIcon, flowColour, flowDirection, Kicker, LineItem, More, Trace } from './Atoms.tsx'
 import { Sources, Outside } from './Sources.tsx'
 
 const titles: Record<NonNullable<Dialog>, string> = {
@@ -106,10 +106,13 @@ function CableTable() {
             {c.name}
             <small>{n.name}</small>
           </span>
-          <b style={{ color: flowColour(mw) }}>
-            <FlowIcon value={mw} size={15} />
-            {num(Math.abs(mw))} MW
-          </b>
+          <div className="cable-value" style={{ color: flowColour(mw) }}>
+            <b style={{ color: 'inherit' }}>
+              <FlowIcon value={mw} size={15} />
+              {num(Math.abs(mw))} MW
+            </b>
+            <small>{flowDirection(mw)}</small>
+          </div>
           <span>{num(c.capacity)} MW</span>
           <ChevronRight size={14} />
         </button>

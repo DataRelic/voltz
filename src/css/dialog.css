@@ -136,6 +136,9 @@ dialog::backdrop {
   color: var(--muted);
   font-size: 11px;
 }
+.cable-row .cable-value small {
+  color: inherit;
+}
 .cable-row > svg {
   color: var(--soft);
 }

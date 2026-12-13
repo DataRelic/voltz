@@ -8,10 +8,10 @@ Voltz is a live electricity monitor for Great Britain. It follows power moving b
 
 ## Using the display
 
-The default tour moves on every 30 seconds. Interacting with the display pauses the tour. Use the Tour control to resume, or open a view directly using `#flows`, `#generation`, `#demand`, `#wind`, `#costs` or `#bills`. Reduced motion starts with the tour and animation off.
+The app opens on Generation. The default tour moves on every 30 seconds. Interacting with the display pauses the tour. Use the Tour control to resume, or open a view directly using `#generation`, `#flows`, `#demand`, `#wind`, `#costs` or `#bills`. Reduced motion starts with the tour and animation off.
 
-- **Flows** combines ten metered cables into seven neighbour labels. Mint arrows point into GB and orange arrows point out. Choose a neighbour for individual cable readings and energy totals. Scrub or replay the last 24 hours.
 - **Generation** pairs metered GB output with a searchable atlas of 1,490 sites. Select a site for its capacity, source and any available half-hour plan. The atlas covers selected technologies and size thresholds.
+- **Flows** combines ten metered cables into seven neighbour labels. Each label spells out the net direction. Mint arrows point into GB and orange arrows point out. Choose a neighbour for individual cable readings and energy totals. Scrub or replay the last 24 hours.
 - **Demand** shows observed national demand, the next day’s forecast peak and a separately dated Scottish transfer. Select a nation or distribution area to inspect the modelled mix consumed there.
 - **Wind** uses hourly winds at 120 metres and metered output from GB wind farms. Follow the dashed forecast into tomorrow or inspect the latest reported wind reductions.
 - **Costs** separates wholesale estimates, reported balancing costs, and actions to manage transmission constraints. Choose a day or boundary to investigate the network figures.

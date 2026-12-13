@@ -1,10 +1,11 @@
 import { useState } from 'react'
+import { ArrowRight } from 'lucide-react'
 import { MINUTE } from '../../shared/snapshot.ts'
 import { findAt, neighbours, netFor, type Cable } from '../../shared/power.ts'
 import type { Point } from '../../shared/geo.ts'
 import { useVoltz } from '../session.tsx'
 import { euros, num } from '../format.ts'
-import { FlowIcon, flowColour, css } from '../components/Atoms.tsx'
+import { flowDirection, flowColour, css } from '../components/Atoms.tsx'
 import { locate, type View } from './camera.ts'
 
 function curve(c: Cable, view: View, reverse: boolean) {
@@ -19,6 +20,47 @@ function curve(c: Cable, view: View, reverse: boolean) {
   const mid: Point = [(a[0] + 2 * k[0] + b[0]) / 4, (a[1] + 2 * k[1] + b[1]) / 4]
   const angle = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI
   return { a, b, mid, length, angle, d: 'M' + a.join(',') + 'Q' + k.join(',') + ' ' + b.join(',') }
+}
+
+function DirectionArrows({
+  route,
+  load,
+  motion,
+}: {
+  route: ReturnType<typeof curve>
+  load: number
+  motion: boolean
+}) {
+  const { d, length, angle, mid } = route
+  const count = Math.min(5, Math.max(1, Math.round(length / 110)))
+  const duration = Math.max(1.7, length / (46 + 30 * Math.min(1, load)))
+  const size = length < 42 ? 0.62 : length < 72 ? 0.82 : 1
+  const head = <path d="M-8 -7L8 0L-8 7L-4 0Z" className="chevron" transform={'scale(' + size + ')'} />
+  if (!motion || length < 118)
+    return <g transform={'translate(' + mid.join(' ') + ') rotate(' + angle + ')'}>{head}</g>
+  return Array.from({ length: count }, (_, index) => {
+    const begin = (-duration * (index + 0.5)) / count + 's'
+    return (
+      <g key={index}>
+        <animateMotion
+          path={d}
+          rotate="auto"
+          dur={duration + 's'}
+          begin={begin}
+          repeatCount="indefinite"
+        />
+        <animate
+          attributeName="opacity"
+          values="0;1;1;0"
+          keyTimes="0;0.12;0.88;1"
+          dur={duration + 's'}
+          begin={begin}
+          repeatCount="indefinite"
+        />
+        {head}
+      </g>
+    )
+  })
 }
 
 export function CableMap({ view }: { view: View }) {
@@ -38,7 +80,8 @@ export function CableMap({ view }: { view: View }) {
               {n.cables.map((c) => {
                 const mw = v.frame.links[c.id],
                   colour = flowColour(mw)
-                const { d, a, b, angle, length, mid } = curve(c, view, mw > 0)
+                const route = curve(c, view, mw > 0)
+                const { d, a, b, length } = route
                 const stroke = (tiny ? 1.05 : 1.45) + Math.min(1.7, Math.sqrt(Math.abs(mw) / 1000))
                 const selected = picked === n.slug
                 const r = length < 36 ? 1.85 : tiny ? 2.45 : 3.05
@@ -57,19 +100,11 @@ export function CableMap({ view }: { view: View }) {
                     {mw !== 0 && (
                       <>
                         {v.motion && <path d={d} className="current" />}
-                        {length > 20 && (
-                          <path
-                            d="M-5 -3.7L4 0L-5 3.7L-3.1 0Z"
-                            className="chevron"
-                            transform={
-                              'translate(' +
-                              mid.join(' ') +
-                              ') rotate(' +
-                              angle +
-                              ') scale(' +
-                              (length < 35 ? 0.68 : tiny ? 0.86 : 1.15) +
-                              ')'
-                            }
+                        {length > 15 && (
+                          <DirectionArrows
+                            route={route}
+                            load={Math.abs(mw) / c.capacity}
+                            motion={v.motion}
                           />
                         )}
                       </>
@@ -112,18 +147,25 @@ export function CableMap({ view }: { view: View }) {
         const flow =
           net === 0 ? 'no net flow' : num(Math.abs(net)) + ' MW ' + (net > 0 ? 'to GB' : 'from GB')
         const offsets: Record<string, Point> = {
-          no: [3, -Math.max(3, 25 - 45 * scale)],
+          no: !markets && view.width >= 480 ? [61, 18] : [3, -Math.max(3, 25 - 45 * scale)],
           dk: [5, -Math.max(5, 24 - 55 * scale)],
-          be: [Math.max(0, 39 - 75 * scale), 3],
-          fr: [3, -5],
+          be: [Math.max(0, 39 - 75 * scale), !markets && tiny ? 8 : 3],
+          fr: [3, !markets && view.width < 380 ? -15 : -5],
           ie: [-Math.max(0, 39 - 67 * scale), 0],
           ni: [-Math.max(0, 42 - 57 * scale), -6],
-          nl: [Math.max(4, 43 - 66 * scale), -4],
+          nl: [Math.max(4, 43 - 66 * scale), !markets && tiny ? -8 : -4],
         }
         const [x, y] = offsets[n.slug]
+        const centre = view.xy([-2, 54])
+        const bearing =
+          (Math.atan2(centre[1] - point[1], centre[0] - point[0]) * 180) / Math.PI + (net < 0 ? 180 : 0)
+        const border = markets ? 24 : tiny ? 30 : 36
         const pos: Point = [
           Math.min(view.width - pad, Math.max(pad, point[0] + x)),
-          Math.min(view.height - 24, Math.max(24, point[1] + y)),
+          Math.min(
+            view.height - border,
+            Math.max(border, point[1] + y + (markets ? 0 : n.slug === 'no' ? -9 : 0)),
+          ),
         ]
         return (
           <button
@@ -147,16 +189,27 @@ export function CableMap({ view }: { view: View }) {
             {markets ? (
               <span className="map-price">{n.zone ? (price ? euros(price.value) : '—') : 'SEM ↗'}</span>
             ) : (
-              <span className="map-flow">
-                <FlowIcon value={net} size={14} />
-                {num(Math.abs(net))}
-                <small>MW</small>
-              </span>
+              <>
+                <span className="map-flow">
+                  {num(Math.abs(net))}
+                  <small>MW</small>
+                </span>
+                <span className="flow-direction">
+                  {net !== 0 && (
+                    <ArrowRight
+                      aria-hidden="true"
+                      size={13}
+                      strokeWidth={2.6}
+                      style={{ transform: 'rotate(' + bearing + 'deg)' }}
+                    />
+                  )}
+                  {flowDirection(net)}
+                </span>
+              </>
             )}
             <span className="sr">
               {n.slug === 'ni' ? 'Northern Ireland, ' : ''}
-              {markets && price ? ' per MWh, ' : ', '}
-              {flow}
+              {markets ? (price ? ' per MWh, ' : ', ') + flow : ''}
             </span>
           </button>
         )

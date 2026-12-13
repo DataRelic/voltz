@@ -83,7 +83,7 @@
   stroke-dasharray: 1.75 21.25;
   stroke-width: calc(var(--size) + 0.25px);
   animation: stream var(--speed) linear infinite;
-  opacity: 0.91;
+  opacity: 0.65;
 }
 @keyframes stream {
   to {
@@ -91,10 +91,10 @@
   }
 }
 .cable .chevron {
-  stroke: var(--line);
-  stroke-width: 1;
-  fill: #efffff;
-  filter: drop-shadow(0 0 3px var(--line));
+  stroke: #041322;
+  stroke-width: 1.35;
+  fill: color-mix(in srgb, var(--line) 75%, white);
+  filter: drop-shadow(0 0 4px var(--line));
 }
 .cable .port {
   fill: #091b23;
@@ -252,6 +252,29 @@
 .map-price {
   color: #ebe0ff;
 }
+.flow-direction {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  margin-top: 2px;
+  border: 1px solid color-mix(in srgb, var(--accent) 37%, transparent);
+  border-radius: 4px;
+  padding: 2px 6px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, #04121f);
+  font: 650 clamp(10px, 0.75vw, 13px)/1.2 var(--body);
+  letter-spacing: 0.01em;
+}
+.atlas.small-scale .flow-direction {
+  margin-top: 0;
+  padding: 1px 3px;
+  gap: 2px;
+  font-size: 9px;
+}
+.atlas.small-scale .flow-direction svg {
+  width: 11px;
+  height: 11px;
+}
 .chart-label.quiet {
   opacity: 0.81;
 }
@@ -270,6 +293,9 @@
 }
 .atlas.small-scale .chart-label {
   padding: 4px 5px;
+}
+.atlas.small-scale .country-label:has(.flow-direction) {
+  padding-block: 2px;
 }
 .atlas.small-scale .chart-label::before {
   inset: -6px -9px;

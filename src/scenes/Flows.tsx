@@ -14,6 +14,7 @@ import { HOUR, MINUTE, CYCLE } from '../../shared/snapshot.ts'
 import {
   FlowIcon,
   flowColour,
+  flowDirection,
   Hero,
   Kicker,
   LineItem,
@@ -79,7 +80,7 @@ export function FlowSummary() {
             <div key={dir} style={{ color: flowColour(dir) }}>
               <span>
                 <FlowIcon value={dir} />
-                {dir > 0 ? 'Imports' : 'Exports'}
+                {flowDirection(dir)}
               </span>
               <b>
                 {value < 500 ? num(value) : gw(value)} <small>{value < 500 ? 'MW' : 'GW'}</small>
@@ -155,6 +156,7 @@ export function LinkDetail({ country: n }: { country: Neighbour }) {
             <div key={c.id} className="connection">
               <LineItem
                 label={c.name}
+                note={flowDirection(flow)}
                 value={
                   <>
                     <FlowIcon value={flow} size={14} /> {num(Math.abs(flow))} MW

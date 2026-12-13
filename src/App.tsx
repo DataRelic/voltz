@@ -122,7 +122,7 @@ function Header() {
         <button
           className="brand-link"
           onClick={() => {
-            v.select('Flows')
+            v.select(scenes[0])
             v.now()
           }}
           aria-label="Voltz home"

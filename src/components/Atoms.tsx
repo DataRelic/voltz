@@ -6,6 +6,7 @@ import type { TimedValue } from '../../shared/grid.ts'
 
 export const css = (v: Record<string, string | number>) => v as CSSProperties
 export const flowColour = (mw: number) => (mw > 0 ? 'var(--in)' : mw < 0 ? 'var(--out)' : 'var(--soft)')
+export const flowDirection = (mw: number) => (mw > 0 ? 'Into GB' : mw < 0 ? 'Out of GB' : 'No net flow')
 export function FlowIcon({ value, size = 16 }: { value: number; size?: number }) {
   return value > 0 ? (
     <ArrowDownLeft strokeWidth={2.2} size={size} />

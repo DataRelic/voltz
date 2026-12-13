@@ -6,14 +6,14 @@ import type { Area } from '../shared/context.ts'
 import type { Station, StationFuel } from '../shared/stations.ts'
 import type { GridFrame } from '../shared/grid.ts'
 
-export const scenes = ['Flows', 'Generation', 'Demand', 'Wind', 'Costs', 'Bills'] as const
+export const scenes = ['Generation', 'Flows', 'Demand', 'Wind', 'Costs', 'Bills'] as const
 export type Scene = (typeof scenes)[number]
 export type FuelFilter = StationFuel | 'all' | 'anyWind'
 export type CountryFilter = Station['country'] | 'All GB'
 export type CostView = 'Markets' | 'Balancing' | 'Network'
 export type Dialog = 'sources' | 'regions' | 'cuts' | 'cables' | 'balances' | 'trade' | 'bills' | null
 const initialScene = () =>
-  scenes.find((s) => s.toLowerCase() === location.hash.slice(1).toLowerCase()) ?? 'Flows'
+  scenes.find((s) => s.toLowerCase() === location.hash.slice(1).toLowerCase()) ?? scenes[0]
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 export const TOUR_TIME = 30000
 export function setting(name: string) {
