@@ -29,9 +29,20 @@ try {
     'Balancing',
     'Network',
     'Bills',
+    'Imports',
+    'Grid limits',
+    'Your bill',
+    'Decisions',
     'Sources',
   ]) {
-    if (name === 'Sources') await page.locator('.sources-button').click()
+    if (name === 'Sources') {
+      await page.keyboard.press('Escape')
+      await page.locator('.sources-button').click()
+    } else if (name === 'Imports') {
+      await page.locator('.import-badge').click()
+      if (await page.locator('dialog summary').count()) await page.locator('dialog summary').click()
+    } else if (['Grid limits', 'Your bill', 'Decisions'].includes(name))
+      await page.locator('dialog .tabs button').filter({ hasText: name }).click()
     else if (['Reductions', 'Balancing', 'Network'].includes(name))
       await page.locator('.tabs button').filter({ hasText: name }).click()
     else await page.locator('nav>button').filter({ hasText: name }).click()

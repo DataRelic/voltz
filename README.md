@@ -10,6 +10,8 @@ Voltz is a live electricity monitor for Great Britain. It follows power moving b
 
 The app opens on Generation. The default tour moves on every 30 seconds. Interacting with the display pauses the tour. Use the Tour control to resume, or open a view directly using `#generation`, `#flows`, `#demand`, `#wind`, `#costs` or `#bills`. Reduced motion starts with the tour and animation off.
 
+Select **[Why?](https://voltz-dev.datarelic.dev/#why)** beside the Voltz logo on any screen. The £ figure values gross imports during the latest complete priced hour at the GB wholesale index. The explainer shows the calculation by cable and compares exports over the same hour. It links to [reported grid costs](https://voltz-dev.datarelic.dev/#why-grid), [the household bill breakdown](https://voltz-dev.datarelic.dev/#why-bills) and [policy decisions and possible remedies](https://voltz-dev.datarelic.dev/#why-policy). Meter readings alone cannot establish what traders actually paid or how much spending was avoidable.
+
 - **Generation** pairs metered GB output with a searchable atlas of 1,490 sites. Select a site for its capacity, source and any available half-hour plan. The atlas covers selected technologies and size thresholds.
 - **Flows** combines ten metered cables into seven neighbour labels. Each label spells out the net direction. Mint arrows point into GB and orange arrows point out. Choose a neighbour for individual cable readings and energy totals. Scrub or replay the last 24 hours.
 - **Demand** shows observed national demand, the next day’s forecast peak and a separately dated Scottish transfer. Select a nation or distribution area to inspect the modelled mix consumed there.

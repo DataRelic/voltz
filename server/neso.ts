@@ -1,3 +1,4 @@
+import { settlementMidnight } from '../shared/settlement.ts'
 import { parse } from 'csv-parse/sync'
 import type {
   BalancingCostDay,
@@ -23,11 +24,6 @@ export const tradingDate = new Intl.DateTimeFormat('sv-SE', {
   month: '2-digit',
   day: '2-digit',
 })
-const offsetAtMidnight = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/London',
-  timeZoneName: 'shortOffset',
-})
-
 type CsvRow = Record<string, string | undefined>
 interface DatedRow {
   day: number
@@ -138,13 +134,6 @@ function dayNumber(text: string | undefined): number {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return NaN
   const day = Date.parse(`${iso}T00:00:00Z`)
   return Number.isFinite(day) && dateText(day) === iso ? day : NaN
-}
-
-export function settlementMidnight(day: number): number {
-  // British clock changes happen after local midnight. At 00:00 UTC on each
-  // date, the offset is still the one that applied when that settlement day began.
-  const zone = offsetAtMidnight.formatToParts(day).find((part) => part.type === 'timeZoneName')?.value
-  return day - (zone === 'GMT+1' ? 3_600_000 : 0)
 }
 
 function settlementPeriods(day: number): number {

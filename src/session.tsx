@@ -3,6 +3,7 @@ import { CYCLE, HOUR, STALE, type Snapshot } from '../shared/snapshot.ts'
 import { initialQuarter } from '../shared/bills.ts'
 import { findAt, historyEnding } from '../shared/power.ts'
 import { compareReductions, farmLocations } from '../shared/reductions.ts'
+import { latestPricedHour } from '../shared/evidence.ts'
 import type { Area } from '../shared/context.ts'
 import type { Station, StationFuel } from '../shared/stations.ts'
 import type { GridFrame } from '../shared/grid.ts'
@@ -12,8 +13,18 @@ export type Scene = (typeof scenes)[number]
 export type FuelFilter = StationFuel | 'all' | 'anyWind'
 export type CountryFilter = Station['country'] | 'All GB'
 export type CostView = 'Markets' | 'Balancing' | 'Network'
-export type Dialog = 'sources' | 'regions' | 'cuts' | 'cables' | 'balances' | 'trade' | 'bills' | null
+export type Dialog =
+  'sources' | 'regions' | 'cuts' | 'cables' | 'balances' | 'trade' | 'bills' | 'why' | null
+export const topics = ['Imports', 'Grid limits', 'Your bill', 'Decisions'] as const
+export type Topic = (typeof topics)[number]
+export const whyRoutes: Record<Topic, string> = {
+  Imports: 'why',
+  'Grid limits': 'why-grid',
+  'Your bill': 'why-bills',
+  Decisions: 'why-policy',
+}
 const page = () => location.hash.slice(1).toLowerCase()
+const initialTopic = () => topics.find((t) => whyRoutes[t] === page())
 const initialScene = () => {
   if (page() === 'reductions') return 'Wind'
   if (['network', 'balancing'].includes(page())) return 'Costs'
@@ -115,7 +126,8 @@ export type Loaded = {
 }
 export function useController({ data, offline, clock, retry, latest }: Loaded) {
   const [scene, setScene] = useState<Scene>(initialScene)
-  const [dialog, setDialog] = useState<Dialog>(null)
+  const [dialog, setDialog] = useState<Dialog>(() => (initialTopic() ? 'why' : null))
+  const [topic, setTopic] = useState<Topic>(() => initialTopic() ?? 'Imports')
   const [tour, setTour] = useState(
     () => !location.hash && !reducedMotion() && setting('tour') !== 'off',
   )
@@ -158,6 +170,10 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
   const cut = reductionsData.events.find((c) => c.time === cutTime) ?? reductionsData.events.at(-1)
   const farm = cut?.sites.find((s) => s.code === farmCode) ?? cut?.sites[0]
   const grid = feeds.grid!.data
+  const hour = useMemo(
+    () => latestPricedHour(grid, feeds.market?.data.price ?? []),
+    [grid, feeds.market],
+  )
   const current = Date.parse(latest.time)
   const frames = useMemo(() => historyEnding(grid, current), [grid, current])
   const first = Date.parse(frames[0].time)
@@ -168,6 +184,7 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
   const history = useMemo(() => historyEnding(grid, time), [grid, time])
   const forecast = scene === 'Wind' && target > current
   const delayed = clock - current > STALE || offline
+  const savedHour = !!hour && (delayed || clock - hour.end > STALE)
   const live = cursor === null
   useEffect(() => {
     const controller = new AbortController()
@@ -223,6 +240,13 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
   )
   useEffect(() => {
     function handle() {
+      const read = initialTopic()
+      if (read) {
+        interrupt()
+        setTopic(read)
+        setDialog('why')
+        return
+      }
       const route = initialScene()
       select(
         route,
@@ -231,7 +255,19 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
     }
     window.addEventListener('hashchange', handle)
     return () => window.removeEventListener('hashchange', handle)
-  }, [select])
+  }, [select, interrupt])
+  useEffect(() => {
+    if (dialog === 'why') {
+      window.history.replaceState(null, '', '#' + whyRoutes[topic])
+    } else if (initialTopic()) {
+      const path = reductions
+        ? 'reductions'
+        : scene === 'Costs' && costView !== 'Markets'
+          ? costView.toLowerCase()
+          : scene.toLowerCase()
+      window.history.replaceState(null, '', '#' + path)
+    }
+  }, [dialog, topic, scene, costView, reductions])
 
   function tourSwitch() {
     if (!tour) {
@@ -458,6 +494,13 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
     motion,
     toggleMotion,
     market: feeds.market?.data,
+    hour,
+    savedHour,
+    topic,
+    explain: (view: Topic = 'Imports') => {
+      setTopic(view)
+      open('why')
+    },
     regional: findAt(feeds.regions?.data, time, HOUR / 2),
     weather: findAt(feeds.wind?.data, target, HOUR),
   }

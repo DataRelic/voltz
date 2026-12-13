@@ -15,8 +15,10 @@ import { annualBill, quarters } from '../../shared/bills.ts'
 import { benchmarkSource } from '../../shared/benchmark.ts'
 import { FlowIcon, flowColour, flowDirection, Kicker, LineItem, More, Trace } from './Atoms.tsx'
 import { Sources, Outside } from './Sources.tsx'
+import { Explanation } from './Explanation.tsx'
 
 const titles: Record<NonNullable<Dialog>, string> = {
+  why: 'Why is electricity so expensive?',
   sources: 'Data sources & methods',
   regions: 'Demand across Britain',
   cuts: 'Wind reductions',
@@ -36,9 +38,10 @@ export function Dialogs() {
   }, [])
   useEffect(() => {
     if (ref.current) ref.current.scrollTop = 0
-  }, [v.dialog])
+  }, [v.dialog, v.topic])
   if (!v.dialog) return null
   const Component = {
+    why: Explanation,
     sources: Sources,
     regions: Regions,
     cuts: WindCuts,
@@ -55,7 +58,7 @@ export function Dialogs() {
     <dialog
       ref={ref}
       aria-labelledby="modal-heading"
-      className="scroll-area"
+      className={'scroll-area' + (v.dialog === 'why' ? ' explainer' : '')}
       onCancel={(e) => {
         e.preventDefault()
         close()
@@ -73,7 +76,7 @@ export function Dialogs() {
         </div>
         <div className="modal-inner">
           <Component />
-          {v.dialog !== 'sources' && (
+          {v.dialog !== 'sources' && v.dialog !== 'why' && (
             <More onClick={() => v.open('sources')}>All data sources &amp; update times</More>
           )}
         </div>
@@ -376,6 +379,7 @@ function Trade() {
   return (
     <>
       <Kicker>Electricity used in Great Britain</Kicker>
+      <More onClick={() => v.explain()}>Why import power?</More>
       {national?.matched ? (
         <>
           <LineItem
@@ -496,6 +500,7 @@ function Bills() {
   const values = quarters.map((_, i) => annualBill(v.region, v.usage, i))
   return (
     <>
+      <More onClick={() => v.explain('Your bill')}>Where does the money go?</More>
       <Kicker>
         {values[0].name} · {num(v.usage)} kWh a year
       </Kicker>

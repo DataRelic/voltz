@@ -3,6 +3,8 @@ import { chromium, type Page, type Locator } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
 import type { Snapshot } from '../shared/snapshot.ts'
 import { annualBill } from '../shared/bills.ts'
+import { latestPricedHour } from '../shared/evidence.ts'
+import { compareReductions } from '../shared/reductions.ts'
 import { money, atTime, num } from '../src/format.ts'
 import { netFor, neighbours } from '../shared/power.ts'
 
@@ -25,6 +27,7 @@ async function shot(p: Page, label: string) {
   await p.screenshot({ path: capture + '/' + label + '.png', fullPage: true })
 }
 async function layout(p: Page) {
+  assert.ok(await p.locator('.import-badge').isVisible(), 'Expected the import estimate on every view')
   const issues = await p.evaluate(() => {
     const problems: string[] = []
     const root = document.documentElement
@@ -304,6 +307,110 @@ async function main() {
   }
   await p.close()
 }
+async function explainer() {
+  const p = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    reducedMotion: 'reduce',
+    timezoneId: 'America/New_York',
+  })
+  guard(p)
+  // Keep the displayed frame stable even if a new publication arrives mid-test.
+  const snapshot = (await (await p.request.get(new URL('/api/snapshot', base).href)).json()) as Snapshot
+  await p.route('**/api/snapshot', (route) => route.fulfill({ json: snapshot }))
+  const feeds = snapshot.feeds
+  const hour = latestPricedHour(feeds.grid!.data, feeds.market?.data.price ?? [])
+  const badge = p.locator('.import-badge')
+  const dialog = p.locator('dialog.explainer')
+  await p.goto(new URL('#generation', base).href)
+  await badge.waitFor()
+  await p.evaluate(() => document.fonts.ready)
+  const value = await badge.locator('b').textContent()
+  if (hour)
+    assert.ok(
+      value?.includes(
+        Math.abs(hour.imports) >= 1e6 ? money(hour.imports / 1e6, 2) + 'm' : money(hour.imports, 0),
+      ),
+    )
+  else assert.equal(value, '—')
+  await button(p, 'Previous five minutes').click()
+  assert.equal(await badge.locator('b').textContent(), value)
+  await badge.click()
+  await dialog.waitFor()
+  assert.equal(new URL(p.url()).hash, '#why')
+  if (hour) {
+    assert.deepEqual(await dialog.locator('.trade-meter strong').allTextContents(), [
+      money(hour.imports, 0),
+      money(hour.exports, 0),
+    ])
+    await dialog.locator('summary').click()
+    assert.equal(await dialog.locator('tbody tr').count(), hour.links.length)
+  }
+  await button(dialog, 'What did grid bottlenecks cost?').click()
+  const date = dialog.getByLabel('Constraint cost date')
+  const days = feeds.network?.data ?? []
+  if (days.length > 1) {
+    await date.selectOption({ index: 1 })
+    assert.equal(await date.inputValue(), days.at(-2)!.date)
+    assert.ok(
+      (await dialog.locator('.thermal-evidence p').innerText()).includes(
+        money(days.at(-2)!.thermal, 0),
+      ),
+    )
+  }
+  const { events } = compareReductions(feeds.curtailment?.data ?? [], feeds.transfers?.data ?? [])
+  const overlap = events.findLast((e) => e.trade && e.trade.net > 0) ?? events.findLast((e) => e.trade)
+  if (overlap) {
+    await dialog.locator('.paired-event').click()
+    await p.locator('.cut-timeline input').waitFor()
+    assert.equal(new URL(p.url()).hash, '#reductions')
+    assert.ok(
+      (await p.locator('.cut-timeline input').getAttribute('aria-valuetext'))?.startsWith(
+        atTime(overlap.time),
+      ),
+    )
+    await badge.click()
+  }
+  await button(dialog, 'Your bill').click()
+  const area = dialog.getByLabel('Bill breakdown area')
+  assert.equal(await area.locator('option').count(), 15)
+  await area.selectOption('_P')
+  assert.deepEqual(await dialog.locator('.bill-stacks strong').allTextContents(), ['£860', '£1,011'])
+  await button(dialog, 'Compare regions at your own usage').click()
+  assert.equal(await p.locator('.hero h1').innerText(), 'Northern Scotland')
+  await badge.click()
+  await button(dialog, 'Decisions').click()
+  assert.equal(new URL(p.url()).hash, '#why-policy')
+  await close(p)
+  await p.waitForURL('**/#bills')
+  await p.goto(new URL('#why-policy', base).href)
+  await p.reload()
+  await dialog.locator('.audit').waitFor()
+  await p.evaluate(() => document.fonts.ready)
+  for (const [width, height] of [
+    [1440, 900],
+    [961, 720],
+    [681, 845],
+    [390, 844],
+    [320, 675],
+  ]) {
+    await p.setViewportSize({ width, height })
+    for (const [tab, hash] of [
+      ['Imports', 'why'],
+      ['Grid limits', 'why-grid'],
+      ['Your bill', 'why-bills'],
+      ['Decisions', 'why-policy'],
+    ]) {
+      await button(dialog, tab).click()
+      await p.waitForURL('**/#' + hash)
+      if (width === 1440 || width === 390) await shot(p, width + '-' + hash)
+      if (tab === 'Imports' && hour) await dialog.locator('summary').click()
+      const overflow = await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)
+      assert.ok(overflow <= 1, tab + ' overflows by ' + overflow + 'px at ' + width)
+    }
+  }
+  await p.close()
+  console.info('Import badge, evidence, linked half hours, household costs and share links passed')
+}
 async function resilience() {
   const p = await browser.newPage({ viewport: { width: 1366, height: 768 } })
   p.setDefaultTimeout(9000)
@@ -338,6 +445,10 @@ async function resilience() {
   )
   await p.reload()
   await p.locator('.health.delayed').waitFor()
+  assert.equal(await p.locator('.import-badge b').textContent(), '—')
+  await p.locator('.import-badge').click()
+  await p.locator('.chapter .notice').waitFor()
+  await close(p)
   assert.equal(await p.locator('.country-label').count(), 7)
   for (const name of [
     'Generation',
@@ -358,6 +469,7 @@ async function resilience() {
   console.info('Tour, outage, retry, stale and missing feeds passed')
 }
 try {
+  await explainer()
   await main()
   await resilience()
   assert.deepEqual(errors, [])

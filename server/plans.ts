@@ -1,6 +1,7 @@
 import { HOUR, type StationPlan } from '../shared/snapshot.ts'
 import { units } from '../shared/units.ts'
-import { settlementMidnight, tradingDate } from './neso.ts'
+import { tradingDate } from './neso.ts'
+import { settlementMidnight } from '../shared/settlement.ts'
 
 const PERIOD = HOUR / 2
 const allUnits = new Set(Object.values(units).flat())

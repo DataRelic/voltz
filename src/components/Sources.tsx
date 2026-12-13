@@ -3,6 +3,7 @@ import { ExternalLink } from 'lucide-react'
 import { stationAttributions, stationSources } from '../../shared/stations.ts'
 import { quarters } from '../../shared/bills.ts'
 import { benchmarkSource } from '../../shared/benchmark.ts'
+import { references } from '../../shared/evidence.ts'
 import { euroZones } from '../../shared/context.ts'
 import type { Key } from '../../shared/snapshot.ts'
 import { useVoltz } from '../session.tsx'
@@ -139,6 +140,14 @@ export function Sources() {
       </details>
       <h3>Costs and household bills</h3>
       <p>
+        The estimate by the logo values gross imports in the latest hour with twelve consecutive
+        readings and matching prices. It always follows new publications, even during replay. Public
+        cable data cannot measure the cost of a cheaper alternative.
+      </p>
+      <button className="text-button" onClick={() => v.explain()}>
+        Why is electricity so expensive?
+      </button>
+      <p>
         APX is a short-term wholesale index in £/MWh. The trade estimate uses this index to value
         individual five-minute flows. European day-ahead prices from Bundesnetzagentur | SMARD.de via
         Fraunhofer ISE’s Energy-Charts use €/MWh. European data is filtered to the displayed time range.
@@ -160,6 +169,8 @@ export function Sources() {
           Ofgem · {q.label}
         </Outside>
       ))}
+      <Outside href={references.costs}>Ofgem · Electricity cost allowances (XLSX)</Outside>
+      <Outside href={references.level}>Ofgem · Final cap adjustments (XLSX)</Outside>
       <h3>Map and data credits</h3>
       <Outside href="/LICENSES.txt">Software and font licences</Outside>
       <p>

@@ -29,6 +29,7 @@ import {
 } from './session.tsx'
 import { css } from './components/Atoms.tsx'
 import { Dialogs } from './components/Dialogs.tsx'
+import { ImportValue } from './components/ImportValue.tsx'
 import { Timeline } from './components/Timeline.tsx'
 import { Atlas } from './map/Atlas.tsx'
 import { FlowRight, FlowSummary } from './scenes/Flows.tsx'
@@ -131,6 +132,7 @@ function Header() {
         >
           <Logo />
         </button>
+        <ImportValue />
       </div>
       <nav aria-label="Views">
         {scenes.map((scene) => {
@@ -370,11 +372,11 @@ function Display(props: Loaded) {
     return () => window.removeEventListener('keydown', escape)
   }, [v.dialog, v.expanded, v.neighbour, v.site, v.live, v.now, v.resetMap])
   useEffect(() => {
-    if (!v.neighbour && !v.site) return
+    if (v.reductions || (!v.neighbour && !v.site)) return
     if (window.innerWidth <= 960)
       right.current?.scrollIntoView({ behavior: v.motion ? 'smooth' : 'instant', block: 'nearest' })
     if (right.current) right.current.scrollTop = 0
-  }, [v.neighbour, v.site])
+  }, [v.neighbour, v.site, v.reductions])
   return (
     <Session.Provider value={v}>
       <div
