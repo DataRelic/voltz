@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, X } from 'lucide-react'
 import { useVoltz, type Dialog } from '../session.tsx'
-import { atTime, gw, largeMoney, money, num, unitPower, zone } from '../format.ts'
+import { atTime, farmName, flowMw, gw, largeMoney, money, num, unitPower, zone } from '../format.ts'
 import {
   estimateDemand,
   estimateTrade,
@@ -16,6 +16,8 @@ import { benchmarkSource } from '../../shared/benchmark.ts'
 import { FlowIcon, flowColour, flowDirection, Kicker, LineItem, More, Trace } from './Atoms.tsx'
 import { Sources, Outside } from './Sources.tsx'
 import { Explanation } from './Explanation.tsx'
+import { BidAmounts } from './BidAmounts.tsx'
+import { references } from '../../shared/evidence.ts'
 
 const titles: Record<NonNullable<Dialog>, string> = {
   why: 'Why is electricity so expensive?',
@@ -88,7 +90,7 @@ export function Dialogs() {
 function CableTable() {
   const v = useVoltz()
   const past = v.reductions
-  const links = past ? v.cut?.transfer?.links : v.frame.links
+  const links = past ? v.cut?.links : v.frame.links
   if (!links) return <p>No matching cable observations.</p>
   const time = past ? v.cut!.time : v.time
   const Row = past ? 'div' : 'button'
@@ -106,7 +108,11 @@ function CableTable() {
         GB end · {atTime(time)} {zone(time)}
       </Kicker>
       <p>
-        {past ? 'NESO half-hour averages during this wind reduction.' : 'Five-minute average power.'}{' '}
+        {past
+          ? v.cut?.transfer?.links
+            ? 'NESO half-hour averages during this wind reduction.'
+            : 'Elexon half-hour averages from six five-minute readings during this wind reduction.'
+          : 'Five-minute average power.'}{' '}
         Each line shows the direction of metered flow and the cable’s rated capacity.
       </p>
       <div className="table-head cable-row">
@@ -127,7 +133,7 @@ function CableTable() {
           <div className="cable-value" style={{ color: flowColour(mw) }}>
             <b style={{ color: 'inherit' }}>
               <FlowIcon value={mw} size={15} />
-              {num(Math.abs(mw))} MW
+              {flowMw(mw)} MW
             </b>
             <small>{flowDirection(mw)}</small>
           </div>
@@ -186,21 +192,66 @@ function WindCuts() {
   return (
     <>
       <DatedRows label="Reported half hour" series={recorded} time={d.time} choose={v.chooseCut} />
-      <div className="modal-metric">
+      <div className="modal-metric reduction-metric">
         {num(d.totalMw)} <small>MW turned down</small>
       </div>
       <p>
-        That works out to {num(d.totalMw / 2)} MWh over half an hour. NESO publishes these accepted
-        changes to wind output after delivery.
+        That works out to {num(d.totalMw / 2)} MWh over half an hour.{' '}
+        {d.provisional
+          ? 'Elexon’s provisional bids cover this period ahead of the daily NESO report.'
+          : 'NESO published these accepted changes to wind output after delivery.'}
       </p>
+      {d.bid && (
+        <>
+          <h3>Who paid whom?</h3>
+          <BidAmounts bids={d.bid} />
+          <p>
+            Each accepted bid has its own price. A negative bid pays the wind farm to turn down. A
+            positive bid means the farm pays to buy back power it had sold. Elexon’s figures are
+            provisional. They exclude payments for replacement power.
+          </p>
+          <details>
+            <summary>
+              Check {d.bid.sites.length} wind {d.bid.sites.length === 1 ? 'farm' : 'farms'} by payment
+            </summary>
+            <table className="money-table">
+              <caption>Half-hour bid payments · Elexon</caption>
+              <thead>
+                <tr>
+                  <th>Farm</th>
+                  <th>Received</th>
+                  <th>Paid back</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.bid.sites.map((s) => (
+                  <tr key={s.code}>
+                    <th scope="row">
+                      {farmName(
+                        s.code,
+                        d.sites.find((f) => f.code === s.code)?.name ?? s.code,
+                        v.farms.get(s.code)?.name,
+                      )}
+                    </th>
+                    <td>{money(s.received, 0)}</td>
+                    <td>{money(s.returned, 0)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <Outside href={references.cashflows}>Elexon · Indicative bid payments</Outside>
+            <Outside href={references.bidSign}>How the signs work</Outside>
+          </details>
+        </>
+      )}
       <h3>Was Britain importing at the time?</h3>
       {d.trade ? (
         <>
-          <LineItem label="Into GB" value={num(d.trade.incoming) + ' MW'} colour="var(--in)" />
-          <LineItem label="Out of GB" value={num(d.trade.outgoing) + ' MW'} colour="var(--out)" />
+          <LineItem label="Into GB" value={flowMw(d.trade.incoming) + ' MW'} colour="var(--in)" />
+          <LineItem label="Out of GB" value={flowMw(d.trade.outgoing) + ' MW'} colour="var(--out)" />
           <LineItem
             label={d.trade.net > 0 ? 'Net imports' : d.trade.net < 0 ? 'Net exports' : 'Net flow'}
-            value={num(Math.abs(d.trade.net)) + ' MW'}
+            value={flowMw(d.trade.net) + ' MW'}
           />
           <More onClick={() => v.open('cables')}>Inspect all 10 readings</More>
         </>
@@ -216,9 +267,10 @@ function WindCuts() {
         </p>
       )}
       <p>
-        We match NESO’s two daily releases by settlement period. A network limit in one part of Britain
-        can coincide with demand elsewhere. The data cannot tell us whether more wind generation could
-        have replaced imports.
+        We use the same half hour for wind and cable readings. Daily NESO reports take priority. For
+        newer periods we average six five-minute Elexon readings per cable. A network limit in one part
+        of Britain can coincide with demand elsewhere. The data cannot tell us whether more wind
+        generation could have replaced imports.
       </p>
       <Kicker>Largest reported reductions</Kicker>
       {d.sites.map((farm) => {
@@ -250,8 +302,8 @@ function WindCuts() {
         )
       })}
       <p>
-        The table includes up to ten farms. This feed covers wind units in NESO’s incentive forecasts.
-        It can’t establish the reason for every cut or the payments to each operator. Only periods with
+        The list shows up to ten farms by MW. NESO covers units in its wind forecasts. Elexon identifies
+        wind units in its register. Neither feed gives a reason for each cut. Only half hours with
         reported reductions are listed.
       </p>
     </>

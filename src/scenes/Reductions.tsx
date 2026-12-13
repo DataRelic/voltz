@@ -2,7 +2,19 @@ import { useState } from 'react'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, MapPin, Radio } from 'lucide-react'
 import { HOUR } from '../../shared/snapshot.ts'
 import { useVoltz } from '../session.tsx'
-import { atTime, clamp, farmName, gbDay, gbTime, gw, num, unitPower, zone } from '../format.ts'
+import {
+  atTime,
+  clamp,
+  farmName,
+  gbDay,
+  gbTime,
+  gw,
+  money,
+  netWindPayment,
+  num,
+  unitPower,
+  zone,
+} from '../format.ts'
 import { css, flowColour, Hero, Kicker, LineItem, More, PanelHeading } from '../components/Atoms.tsx'
 
 export function ReductionSummary() {
@@ -11,12 +23,15 @@ export function ReductionSummary() {
   const transfer = cut?.transfer
   const trade = cut?.trade
   const south = transfer?.scottishTransfer
+  const recentTransfer = v.reductionsData.events.findLast((e) => e.transfer)
   if (!cut)
     return (
       <div className="main-stat">
         <h1>Wind reductions</h1>
         <p className="note">
-          {v.feeds.curtailment ? 'No recent cuts reported.' : 'Waiting for NESO wind reductions.'}
+          {v.feeds.curtailment || v.feeds.windBids
+            ? 'No recent cuts reported.'
+            : 'Waiting for wind reductions.'}
         </p>
       </div>
     )
@@ -35,9 +50,16 @@ export function ReductionSummary() {
             {atTime(cut.time)} {zone(cut.time)}
           </div>
         </Hero>
-        <p className="note">
-          {num(amount / 2)} MWh over half an hour. NESO publishes these figures after delivery.
-        </p>
+        {cut.bid ? (
+          <button type="button" className="note cut-payment" onClick={() => v.open('cuts')}>
+            <span>{num(amount / 2)} MWh · 30 min</span>
+            <b>
+              {netWindPayment(cut.bid)} <ChevronRight size={13} />
+            </b>
+          </button>
+        ) : (
+          <p className="note">{num(amount / 2)} MWh over half an hour. No matching payment data.</p>
+        )}
       </div>
       <div className="division cut-flows">
         <PanelHeading>Same half hour</PanelHeading>
@@ -57,7 +79,13 @@ export function ReductionSummary() {
         )}
       </div>
       <div className="division cut-transfer">
-        <PanelHeading>Scottish transfer</PanelHeading>
+        <PanelHeading>
+          {south !== undefined
+            ? 'Scottish transfer'
+            : cut.bid
+              ? 'Wind bids · 30 min'
+              : 'Scottish transfer'}
+        </PanelHeading>
         {south !== undefined ? (
           <>
             <div className="detail-measure" style={{ color: 'var(--sea)' }}>
@@ -71,6 +99,19 @@ export function ReductionSummary() {
                   ? 'England & Wales to Scotland'
                   : 'No net transfer'}
             </p>
+          </>
+        ) : cut.bid ? (
+          <>
+            <LineItem label="To wind farms" value={money(cut.bid.received, 0)} colour="var(--out)" />
+            <LineItem label="Paid back" value={money(cut.bid.returned, 0)} colour="var(--in)" />
+            {recentTransfer && (
+              <button
+                className="text-button prior-transfer"
+                onClick={() => v.chooseCut(recentTransfer.time)}
+              >
+                Last Scottish transfer · {atTime(recentTransfer.time)}
+              </button>
+            )}
           </>
         ) : (
           <p className="note">No matching Scottish transfer.</p>
@@ -93,22 +134,55 @@ export function ReductionSites() {
     )
   const chosen = v.farms.get(v.farm?.code ?? '')
   const max = cut.sites[0]?.mw || 1
+  const priced = v.showBidPrices && !!cut.bid
+  const peak = Math.max(1, ...(cut.bid?.sites ?? []).map((b) => Math.abs(b.received - b.returned)))
   return (
     <section className="reduction-sites">
-      <PanelHeading>Largest wind cuts</PanelHeading>
-      <p className="note">Up to ten farms · average MW</p>
+      <div className="farm-mode">
+        <PanelHeading>Largest wind cuts</PanelHeading>
+        {cut.bid && (
+          <div role="group" aria-label="Wind farm figures">
+            <button
+              aria-pressed={!priced}
+              onClick={() => v.setShowBidPrices(false)}
+              aria-label="Show reductions in MW"
+            >
+              MW
+            </button>
+            <button
+              aria-pressed={priced}
+              onClick={() => v.setShowBidPrices(true)}
+              aria-label="Show net payments in pounds"
+            >
+              £
+            </button>
+          </div>
+        )}
+      </div>
+      <p className="note">
+        {priced ? 'Net to farms · minus means paid back' : 'Up to ten farms · average MW'}
+      </p>
       <div className="cut-list">
         {cut.sites.map((f) => {
           const site = v.farms.get(f.code)
           const label = farmName(f.code, f.name, site?.name)
+          const entry = cut.bid?.sites.find((s) => s.code === f.code)
+          const payment = entry ? entry.received - entry.returned : undefined
+          const showPrice = priced && payment !== undefined
           const title =
-            label + ' · ' + f.mw.toLocaleString('en-GB', { maximumFractionDigits: 3 }) + ' MW'
+            label +
+            ' · ' +
+            f.mw.toLocaleString('en-GB', { maximumFractionDigits: 3 }) +
+            ' MW' +
+            (payment !== undefined ? ' · Net payment ' + money(payment) : '')
           return (
             <button
               key={f.code}
               type="button"
               className="cut-row"
-              style={css({ '--share': (100 * f.mw) / max + '%' })}
+              style={css({
+                '--share': 100 * (showPrice ? Math.abs(payment) / peak : f.mw / max) + '%',
+              })}
               aria-pressed={v.farm?.code === f.code}
               onClick={() => {
                 v.setFarmCode(f.code)
@@ -117,7 +191,13 @@ export function ReductionSites() {
               title={title + (site ? '' : ' · Location unavailable')}
             >
               <span>{label}</span>
-              <b>{f.mw < 1 ? f.mw.toFixed(2) : num(f.mw)}</b>
+              <b className={showPrice ? (payment < 0 ? 'refund' : 'receipt') : ''}>
+                {showPrice
+                  ? money(payment, Math.abs(payment) < 1 ? 2 : 0)
+                  : f.mw < 1
+                    ? f.mw.toFixed(2)
+                    : num(f.mw)}
+              </b>
             </button>
           )
         })}
@@ -138,8 +218,9 @@ export function ReductionSites() {
         <p className="note">The selected farm has no verified map location.</p>
       )}
       <p className="note cut-limit">
-        A reduction can coincide with imports. These readings alone cannot explain why a farm was turned
-        down.
+        {cut.bid
+          ? 'Indicative Elexon payments for reducing wind. Replacement power costs are separate.'
+          : 'A reduction can coincide with imports. These readings alone cannot explain why a farm was turned down.'}
       </p>
     </section>
   )

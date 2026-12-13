@@ -149,6 +149,7 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
   const [reductions, setReductions] = useState(() => page() === 'reductions')
   const [cutTime, setCutTime] = useState<string>()
   const [farmCode, setFarmCode] = useState<string>()
+  const [showBidPrices, setShowBidPrices] = useState(false)
   const [costDate, setCostDate] = useState<string>()
   const [boundary, setBoundary] = useState<string>()
   const [month, setMonth] = useState<number>()
@@ -163,8 +164,14 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
   const [focus, setFocus] = useState<{ lon: number; lat: number; zoom: number } | null>(null)
   const feeds = data.feeds
   const reductionsData = useMemo(
-    () => compareReductions(feeds.curtailment?.data ?? [], feeds.transfers?.data ?? []),
-    [feeds.curtailment, feeds.transfers],
+    () =>
+      compareReductions(
+        feeds.curtailment?.data ?? [],
+        feeds.transfers?.data ?? [],
+        feeds.windBids?.data,
+        feeds.grid?.data,
+      ),
+    [feeds.curtailment, feeds.transfers, feeds.windBids, feeds.grid],
   )
   const farms = useMemo(() => farmLocations(stations), [stations])
   const cut = reductionsData.events.find((c) => c.time === cutTime) ?? reductionsData.events.at(-1)
@@ -228,6 +235,7 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
       setCostDate(undefined)
       setBoundary(undefined)
       setReductions(subview === 'Reductions')
+      setShowBidPrices(false)
       setCutTime(undefined)
       setFarmCode(undefined)
       setCostView(subview && subview !== 'Reductions' ? subview : 'Markets')
@@ -288,6 +296,7 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
       setBoundary(undefined)
       setCostView('Markets')
       setReductions(false)
+      setShowBidPrices(false)
       setCutTime(undefined)
       setFarmCode(undefined)
       resetMap()
@@ -459,6 +468,8 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
     },
     reductions,
     reductionsData,
+    showBidPrices,
+    setShowBidPrices,
     cut,
     farms,
     farm,

@@ -30,6 +30,20 @@ export interface CurtailmentFrame {
   sites: CurtailmentSite[]
 }
 
+/** Elexon provisional GBP totals. Direction is relative to the wind generator. */
+export interface BidPayments {
+  received: number
+  returned: number
+}
+
+export interface WindBids extends BidPayments {
+  /** Half-hour start in ISO UTC. Includes periods with no accepted wind bids. */
+  time: string
+  published: string
+  totalMw: number
+  sites: (CurtailmentSite & BidPayments)[]
+}
+
 export const costLabels = [
   'Energy imbalance',
   'Frequency control',

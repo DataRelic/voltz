@@ -9,12 +9,13 @@ import {
   Wind,
   Zap,
 } from 'lucide-react'
-import { billBreakdown, bottleneckCost, references } from '../../shared/evidence.ts'
+import { billBreakdown, bottleneckCost, latestWindHour, references } from '../../shared/evidence.ts'
 import { names, quarters, regions } from '../../shared/bills.ts'
 import { topics, useVoltz, type Topic } from '../session.tsx'
-import { atTime, gbDay, gbTime, longDay, money, num, unitPower, zone } from '../format.ts'
+import { atTime, gbDay, longDay, money, num, timeWindow, unitPower, zone } from '../format.ts'
 import { css, Kicker, More, Tabs } from './Atoms.tsx'
 import { Outside } from './Sources.tsx'
+import { BidAmounts } from './BidAmounts.tsx'
 
 const chapters = {
   Imports: ImportChapter,
@@ -51,14 +52,6 @@ function ImportChapter() {
   const day = v.feeds.network?.data.at(-1)
   const gap = h ? h.imported - h.exported : 0
   const span = h ? Math.max(h.imported, h.exported, 1) : 1
-  const period = h
-    ? (gbDay(h.start) === gbDay(h.end) ? gbDay(h.start) + ' · ' + gbTime(h.start) : atTime(h.start)) +
-      (zone(h.start) !== zone(h.end) ? ' ' + zone(h.start) : '') +
-      ' – ' +
-      (gbDay(h.start) === gbDay(h.end) ? gbTime(h.end) : atTime(h.end)) +
-      ' ' +
-      zone(h.end)
-    : ''
   return (
     <>
       <h3>Why import when we have our own power?</h3>
@@ -69,7 +62,7 @@ function ImportChapter() {
       {h ? (
         <div className="why-block">
           <Kicker>
-            {v.savedHour ? 'Saved hour' : 'Latest priced hour'} · {period}
+            {v.savedHour ? 'Saved hour' : 'Latest priced hour'} · {timeWindow(h.start, h.end)}
           </Kicker>
           <div className="trade-meter">
             <div>
@@ -166,7 +159,7 @@ function ImportChapter() {
           'NESO separately reports what Britain pays to manage grid bottlenecks.'
         )}
       </p>
-      <Continue to="Grid limits">What did grid bottlenecks cost?</Continue>
+      <Continue to="Grid limits">What did we pay to turn wind down?</Continue>
       <div className="why-links">
         <Outside href={references.trade}>Government interconnector report</Outside>
         <Outside href={references.controls}>NESO · Network limits</Outside>
@@ -177,6 +170,7 @@ function ImportChapter() {
 
 function GridChapter() {
   const v = useVoltz()
+  const hour = latestWindHour(v.feeds.windBids?.data ?? [], v.frames, v.market?.price ?? [])
   const days = v.feeds.network?.data ?? []
   const latest = days.at(-1)
   const [stamp, setStamp] = useState<string>()
@@ -186,10 +180,46 @@ function GridChapter() {
   const event = events.findLast((e) => e.trade && e.trade.net > 0) ?? events.findLast((e) => e.trade)
   return (
     <>
-      <h3>Paying to turn wind farms down</h3>
+      <h3>What did wind farms receive?</h3>
+      <p>
+        Some wind farms need compensation to turn down. Others pay to buy back power they had already
+        sold. The agreed bid price decides which way the money goes.
+      </p>
+      {hour ? (
+        <div className="why-block wind-evidence">
+          <Kicker>Provisional · {timeWindow(hour.start, hour.end)}</Kicker>
+          <BidAmounts bids={hour} />
+          <p>
+            Elexon recorded <b>{num(hour.mwh)} MWh</b> of wind reductions.{' '}
+            {hour.trade && (
+              <>
+                In that same hour, GB imported <b>{num(hour.trade.imported)} MWh</b> worth about{' '}
+                <b>{money(hour.trade.imports, 0)}</b> at the GB index and exported{' '}
+                <b>{num(hour.trade.exported)} MWh</b>.{' '}
+              </>
+            )}
+            These payments exclude replacement power. The bids alone don’t tell us why output was cut.
+          </p>
+          {hour.lastCut && events.some((e) => e.time === hour.lastCut && e.bid) && (
+            <More
+              onClick={() => {
+                v.select('Wind', 'Reductions')
+                v.chooseCut(hour.lastCut)
+                v.setShowBidPrices(true)
+              }}
+            >
+              See the last cut and payments by farm
+            </More>
+          )}
+        </div>
+      ) : (
+        <p className="notice">Waiting for two complete half hours of Elexon wind bids.</p>
+      )}
+      <h4>What did grid bottlenecks cost?</h4>
       <p>
         When a line fills up, the grid operator can pay a wind farm on one side to produce less and a
-        generator on the other side to produce more. Customers help pay for both actions.
+        generator on the other side to produce more. NESO reports the wider cost separately. Adding the
+        two figures would risk counting some payments twice.
       </p>
       {day && cost ? (
         <div className="why-block thermal-evidence">
@@ -275,6 +305,7 @@ function GridChapter() {
       )}
       <Continue to="Your bill">Which costs reach my bill?</Continue>
       <div className="why-links">
+        <Outside href={references.bids}>Elexon · Wind bids and payments</Outside>
         <Outside href={references.thermal}>NESO · Daily breakdown</Outside>
         <Outside href={references.controls}>Thermal constraints report</Outside>
       </div>
@@ -351,12 +382,12 @@ function BillChapter() {
                   <i style={css({ '--accent': colours[i] })} />
                   {row.name}
                 </th>
-                <td>{money(row.before, 0)}</td>
-                <td>{money(row.after, 0)}</td>
+                <td>{money(row.before, 1)}</td>
+                <td>{money(row.after, 1)}</td>
                 <td>
-                  {Math.abs(row.difference) < 0.5
+                  {Math.abs(row.difference) < 0.05
                     ? '—'
-                    : (row.difference > 0 ? '+' : '') + money(row.difference, 0)}
+                    : (row.difference > 0 ? '+' : '') + money(row.difference, 1)}
                 </td>
               </tr>
             ))}

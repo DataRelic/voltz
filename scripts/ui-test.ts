@@ -3,9 +3,9 @@ import { chromium, type Page, type Locator } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
 import type { Snapshot } from '../shared/snapshot.ts'
 import { annualBill } from '../shared/bills.ts'
-import { latestPricedHour } from '../shared/evidence.ts'
+import { latestPricedHour, latestWindHour } from '../shared/evidence.ts'
 import { compareReductions } from '../shared/reductions.ts'
-import { money, atTime, num } from '../src/format.ts'
+import { money, atTime, flowMw, netWindPayment } from '../src/format.ts'
 import { netFor, neighbours } from '../shared/power.ts'
 
 const base = new URL(process.argv[2] ?? 'http://127.0.0.1:5173/')
@@ -210,20 +210,47 @@ async function main() {
     assert.ok(await p.locator('.health.forecast').isVisible())
     await button(p, 'Go live').click()
   }
-  if (snapshot.feeds.curtailment?.data.length) {
+  const feeds = snapshot.feeds
+  const cuts = compareReductions(
+    feeds.curtailment?.data ?? [],
+    feeds.transfers?.data ?? [],
+    feeds.windBids?.data,
+    grid,
+  ).events
+  if (cuts.length) {
     await button(p, 'Which farms were affected?').click()
     await p.locator('.reductions .cut-row').first().waitFor()
     assert.equal(new URL(p.url()).hash, '#reductions')
-    const last = snapshot.feeds.curtailment.data.at(-1)!
-    const transfer = snapshot.feeds.transfers?.data.find((f) => f.time === last.time)
+    const last = cuts.at(-1)!
     assert.ok(
       (await p.locator('.cut-timeline input').getAttribute('aria-valuetext'))?.startsWith(
         atTime(last.time),
       ),
     )
-    if (transfer?.links) {
+    if (last.bid) {
+      assert.equal((await p.locator('.cut-payment b').innerText()).trim(), netWindPayment(last.bid))
+      await button(p, 'Show net payments in pounds').click()
+      assert.equal(await p.locator('.cut-row b.receipt,.cut-row b.refund').count(), last.sites.length)
+      const top = last.bid.sites.find((s) => s.code === last.sites[0].code)!
+      const net = top.received - top.returned
+      assert.equal(
+        await p.locator('.cut-row b').first().innerText(),
+        money(net, Math.abs(net) < 1 ? 2 : 0),
+      )
+      await shot(p, 'wind-payments')
+      await button(p, 'Show reductions in MW').click()
+      await p.locator('.cut-payment').click()
+      assert.deepEqual(await p.locator('dialog .bid-amounts strong').allTextContents(), [
+        money(last.bid.received, 0),
+        money(last.bid.returned, 0),
+      ])
+      await p.locator('dialog summary').click()
+      assert.equal(await p.locator('dialog tbody tr').count(), last.bid.sites.length)
+      await close(p)
+    }
+    if (last.links) {
       for (const n of neighbours) {
-        const net = netFor({ links: transfer.links }, n)
+        const net = netFor({ links: last.links }, n)
         const label = p.locator('.country-label.' + n.slug)
         assert.equal(
           await label.locator('.flow-direction').innerText(),
@@ -231,16 +258,19 @@ async function main() {
         )
         assert.equal(
           (await label.locator('.map-flow').innerText()).replace(/\s/g, ''),
-          num(Math.abs(net)) + 'MW',
+          flowMw(net) + 'MW',
         )
       }
       await p.locator('.country-label.fr').click()
       assert.equal(await p.locator('dialog .cable-value').count(), 10)
       assert.equal(await p.locator('dialog .cable-row.marked').count(), 3)
-      assert.match(await p.locator('dialog').innerText(), /NESO half-hour averages/)
+      assert.match(
+        await p.locator('dialog').innerText(),
+        last.transfer?.links ? /NESO half-hour averages/ : /Elexon half-hour averages/,
+      )
       await close(p)
     }
-    if (snapshot.feeds.curtailment.data.length > 1) {
+    if (cuts.length > 1) {
       const stamp = await p.locator('.stamp').innerText()
       await button(p, 'Previous wind reduction').click()
       assert.notEqual(await p.locator('.stamp').innerText(), stamp)
@@ -273,7 +303,7 @@ async function main() {
   if (await high.isVisible()) await high.click()
   await button(p, 'All six boundaries').click()
   await button(p, 'Data sources').click()
-  assert.equal(await p.locator('.source-row').count(), 16)
+  assert.equal(await p.locator('.source-row').count(), 17)
   await shot(p, 'sources')
   await close(p)
   console.info('Interactive checks passed')
@@ -345,7 +375,22 @@ async function explainer() {
     await dialog.locator('summary').click()
     assert.equal(await dialog.locator('tbody tr').count(), hour.links.length)
   }
-  await button(dialog, 'What did grid bottlenecks cost?').click()
+  await button(dialog, 'What did we pay to turn wind down?').click()
+  const bids = latestWindHour(
+    feeds.windBids?.data ?? [],
+    feeds.grid!.data,
+    feeds.market?.data.price ?? [],
+  )
+  if (bids) {
+    assert.deepEqual(await dialog.locator('.bid-amounts strong').allTextContents(), [
+      money(bids.received, 0),
+      money(bids.returned, 0),
+    ])
+    if (bids.trade)
+      assert.ok(
+        (await dialog.locator('.wind-evidence p').innerText()).includes(money(bids.trade.imports, 0)),
+      )
+  }
   const date = dialog.getByLabel('Constraint cost date')
   const days = feeds.network?.data ?? []
   if (days.length > 1) {
@@ -357,7 +402,28 @@ async function explainer() {
       ),
     )
   }
-  const { events } = compareReductions(feeds.curtailment?.data ?? [], feeds.transfers?.data ?? [])
+  const { events } = compareReductions(
+    feeds.curtailment?.data ?? [],
+    feeds.transfers?.data ?? [],
+    feeds.windBids?.data,
+    feeds.grid!.data,
+  )
+  if (bids?.lastCut && events.some((e) => e.time === bids.lastCut && e.bid)) {
+    await button(dialog, 'See the last cut and payments by farm').click()
+    await p.locator('.cut-timeline input').waitFor()
+    assert.equal(await button(p, 'Show net payments in pounds').getAttribute('aria-pressed'), 'true')
+    assert.ok(
+      (await p.locator('.cut-timeline input').getAttribute('aria-valuetext'))?.startsWith(
+        atTime(bids.lastCut),
+      ),
+    )
+    if (await p.locator('.prior-transfer').count()) {
+      await p.locator('.prior-transfer').click()
+      assert.match(await p.locator('.cut-transfer').innerText(), /Scottish transfer/)
+    }
+    await badge.click()
+    await button(dialog, 'Grid limits').click()
+  }
   const overlap = events.findLast((e) => e.trade && e.trade.net > 0) ?? events.findLast((e) => e.trade)
   if (overlap) {
     await dialog.locator('.paired-event').click()

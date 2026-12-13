@@ -40,7 +40,7 @@ function WindForecast() {
   const at = v.forecast ? findAt(fc, v.target, HOUR) : undefined
   const wind = v.forecast ? at?.value : v.frame.fuels.WIND
   const then = findAt(v.history, v.time - CYCLE, CYCLE)
-  const cut = v.feeds.curtailment?.data.at(-1)
+  const cut = v.reductionsData.events.at(-1)
   return (
     <>
       <div className="main-stat">

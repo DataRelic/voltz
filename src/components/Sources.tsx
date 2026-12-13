@@ -29,6 +29,7 @@ const sources: [Key, string, string][] = [
   ['wind', 'Open-Meteo · 120 m wind', 'https://open-meteo.com/en/docs'],
   ['transfers', 'NESO · Demand and transfers', neso + 'daily-demand-update'],
   ['curtailment', 'NESO · Wind reductions', neso + 'wind-bmu-boa-volumes'],
+  ['windBids', 'Elexon · Wind bids and payments', references.bids],
   [
     'balancing',
     'NESO · Daily balancing costs',
@@ -139,6 +140,15 @@ export function Sources() {
         </Outside>
       </details>
       <h3>Costs and household bills</h3>
+      <p>
+        Elexon’s provisional wind bids extend the daily NESO report. Voltz matches accepted bid volumes
+        to one payment per registered wind unit, half hour and calculation run. Positive payments go to
+        the wind unit. Negative amounts go back to the system. These exclude the cost of replacement
+        power.
+      </p>
+      <Outside href={references.acceptances}>Elexon · Accepted bid volumes (BOAV)</Outside>
+      <Outside href={references.cashflows}>Elexon · Indicative payments (EBOCF)</Outside>
+      <Outside href={references.bidSign}>Elexon · Payment directions</Outside>
       <p>
         The estimate by the logo values gross imports in the latest hour with twelve consecutive
         readings and matching prices. It always follows new publications, even during replay. Public

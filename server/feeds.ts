@@ -8,6 +8,7 @@ import { cables } from '../shared/power.ts'
 import { euroZones, weatherSites, windLatitudes, windLongitudes } from '../shared/context.ts'
 import { fetchIntensity, fetchEuropean, fetchSolar, fetchWeather, RateLimit } from './context.ts'
 import { fetchPlans } from './plans.ts'
+import { windBidLoader } from './bids.ts'
 import { fetchGrid, fetchMarket } from './grid.ts'
 import {
   fetchBalancingCosts,
@@ -134,6 +135,23 @@ export function validCache<K extends Key>(key: K, value: unknown): value is Feed
     )
   if (key === 'curtailment')
     return data.every((r) => timed(r) && Array.isArray(r.sites) && Number.isFinite(r.totalMw))
+  if (key === 'windBids') {
+    const paid = (r: Record<string, unknown>) =>
+      [r.received, r.returned].every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0)
+    return data.every(
+      (r, i) =>
+        timed(r) &&
+        paid(r) &&
+        Number.isFinite(Date.parse(r.published)) &&
+        Number.isFinite(r.totalMw) &&
+        r.totalMw >= 0 &&
+        (!i || r.time > data[i - 1].time) &&
+        Array.isArray(r.sites) &&
+        r.sites.every(
+          (s: unknown) => fields(s) && paid(s) && typeof s.code === 'string' && Number.isFinite(s.mw),
+        ),
+    )
+  }
   return data.every((r) => r && Number.isFinite(Date.parse(r.date)) && Number.isFinite(r.costGbp))
 }
 
@@ -252,6 +270,7 @@ export class Feeds {
         dailyAt: 8 * HOUR + 40 * MINUTE,
         offset: 1400,
       }),
+      this.connect('windBids', windBidLoader(), { interval: 5 * MINUTE, offset: 3300 }),
       this.connect('balancing', fetchBalancingCosts, { interval: 12 * HOUR, offset: 700 }),
       this.connect('network', fetchNetworkCosts, { interval: 12 * HOUR, offset: 2700 }),
       this.connect('constraints', fetchThermalConstraintCosts, { interval: 12 * HOUR, offset: 1000 }),

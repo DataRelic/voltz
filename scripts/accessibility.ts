@@ -25,6 +25,7 @@ try {
     'Demand',
     'Wind',
     'Reductions',
+    'Wind payments',
     'Costs',
     'Balancing',
     'Network',
@@ -35,7 +36,12 @@ try {
     'Decisions',
     'Sources',
   ]) {
-    if (name === 'Sources') {
+    if (name === 'Wind payments') {
+      const amount = page.locator('.cut-payment')
+      if (!(await amount.count())) continue
+      await amount.click()
+      await page.locator('dialog summary').click()
+    } else if (name === 'Sources') {
       await page.keyboard.press('Escape')
       await page.locator('.sources-button').click()
     } else if (name === 'Imports') {
@@ -59,6 +65,7 @@ try {
     })
     violations.push(...result.map((v) => name + ' ' + v))
     console.info(name, result.length + ' violations')
+    if (name === 'Wind payments') await page.keyboard.press('Escape')
   }
   assert.deepEqual(violations, [])
 } finally {

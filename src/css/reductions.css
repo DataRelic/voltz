@@ -79,7 +79,7 @@
   font-size: clamp(22px, 2.1vw, 36px);
 }
 .reductions .cut-transfer .more {
-  margin-top: calc(16 * var(--u));
+  margin-top: calc(10 * var(--u));
 }
 .reduction-sites .note {
   margin-top: calc(10 * var(--u));
@@ -218,6 +218,12 @@
   }
 }
 @media (max-width: 370px) {
+  .modal-metric.reduction-metric {
+    font-size: 34px;
+  }
+  .modal-metric.reduction-metric small {
+    font-size: 16px;
+  }
   .cut-callout {
     padding-inline: 5px;
   }
@@ -229,5 +235,101 @@
   }
   .monitor.reductions .main-stat .hero h1 {
     font-size: 15px;
+  }
+}
+
+.cut-payment {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  line-height: 1.42;
+  text-align: left;
+}
+.cut-payment b {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 1.04em;
+  color: var(--sea);
+  font-weight: 550;
+}
+.cut-payment:hover b,
+.prior-transfer:hover {
+  color: var(--in);
+}
+.cut-transfer .prior-transfer {
+  display: block;
+  margin-top: calc(10 * var(--u));
+  text-align: left;
+  font-size: var(--tiny);
+  color: var(--sea);
+}
+.farm-mode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.farm-mode [role='group'] {
+  flex-shrink: 0;
+  display: flex;
+  padding: 2px;
+  background: #06121b;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+.farm-mode [role='group'] button {
+  min-width: clamp(28px, 2.1vw, 38px);
+  line-height: 1;
+  padding: 7px 4px;
+  text-align: center;
+  border-radius: 4px;
+  font: 500 var(--tiny) var(--mono);
+  color: var(--plain);
+}
+.farm-mode [role='group'] button[aria-pressed='true'] {
+  color: var(--solar);
+  background: #ffdf8222;
+}
+.cut-row b.refund {
+  color: var(--in);
+}
+.cut-row b.receipt {
+  color: var(--out);
+}
+@media (min-width: 961px) and (max-width: 1220px) {
+  .farm-mode h2 {
+    font-size: 16px;
+  }
+  .farm-mode [role='group'] button {
+    min-width: 26px;
+    padding: 5px 3px;
+  }
+}
+@media (min-width: 961px) {
+  .monitor.reductions .left-side {
+    gap: calc(10 * var(--u));
+  }
+  .monitor.reductions .left-side .division .line-item {
+    padding-block: calc(4.5 * var(--u));
+  }
+  .monitor.reductions .left-side .cut-payment {
+    display: flex;
+  }
+  .monitor.reductions .cut-transfer .prior-transfer {
+    margin-top: calc(6 * var(--u));
+  }
+}
+@media (max-width: 680px) {
+  .cut-payment b {
+    display: block;
+  }
+  .cut-payment b svg {
+    vertical-align: middle;
+  }
+  .farm-mode [role='group'] button {
+    min-width: 40px;
+    padding-block: 9px;
   }
 }

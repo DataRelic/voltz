@@ -225,7 +225,7 @@ function Header() {
 function Insight() {
   const v = useVoltz()
   const latest = v.feeds.transfers?.data.at(-1)
-  const cuts = v.feeds.curtailment?.data.at(-1)
+  const cuts = v.reductionsData.events.at(-1)
   if (v.offline || v.delayed)
     return (
       <button className="insight notice" onClick={v.retry}>
@@ -251,7 +251,7 @@ function Insight() {
             ' of ' +
             matched +
             ' matched half hours with wind cuts.'
-          : 'NESO publishes wind reductions after delivery. View the method.'}
+          : 'Wind reductions are reported after delivery. View the method.'}
       </button>
     )
   }
@@ -259,8 +259,8 @@ function Insight() {
     return (
       <button className="insight" onClick={() => v.select('Wind', 'Reductions')}>
         <Wind />
-        NESO recorded a {unitPower(cuts.totalMw)} wind reduction for the half hour starting{' '}
-        {atTime(cuts.time)}.
+        {cuts.provisional ? 'Elexon' : 'NESO'} recorded a {unitPower(cuts.totalMw)} wind reduction for
+        the half hour starting {atTime(cuts.time)}.
       </button>
     )
   if (v.scene === 'Costs')
@@ -320,7 +320,8 @@ function Footer() {
         <span className="dot" />
         {v.reductions ? (
           <>
-            NESO <strong>{v.cut ? atTime(v.cut.time) + ' ' + zone(v.cut.time) : 'Pending'}</strong>{' '}
+            {v.cut?.provisional ? 'Elexon' : 'NESO'}{' '}
+            <strong>{v.cut ? atTime(v.cut.time) + ' ' + zone(v.cut.time) : 'Pending'}</strong>{' '}
             <span>· 30 min</span>
           </>
         ) : (

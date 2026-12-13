@@ -5,6 +5,7 @@ import type {
   ConstraintDay,
   CurtailmentFrame,
   TransferFrame,
+  WindBids,
 } from './neso.ts'
 import type { RegionalFrame, WindFrame, EuropeanPrices, Zone } from './context.ts'
 
@@ -21,6 +22,7 @@ export interface Collections extends Record<Zone, EuropeanPrices> {
   solar: TimedValue[]
   transfers: TransferFrame[]
   curtailment: CurtailmentFrame[]
+  windBids: WindBids[]
   balancing: BalancingCostDay[]
   constraints: BoundaryCostDay[]
   network: ConstraintDay[]

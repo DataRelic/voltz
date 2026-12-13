@@ -1,5 +1,5 @@
 import type { GridFrame, TimedValue } from './grid.ts'
-import type { ConstraintDay } from './neso.ts'
+import type { ConstraintDay, WindBids } from './neso.ts'
 import { CYCLE, HOUR } from './snapshot.ts'
 import { settlementHours } from './settlement.ts'
 import { cables, findAt, sum } from './power.ts'
@@ -82,6 +82,27 @@ export function bottleneckCost(day: ConstraintDay) {
   return { hours, rate: day.thermal / hours }
 }
 
+export function latestWindHour(bids: WindBids[], grid: GridFrame[], prices: TimedValue[]) {
+  const a = bids.at(-2),
+    b = bids.at(-1)
+  if (!a || !b || Date.parse(b.time) - Date.parse(a.time) !== HOUR / 2) return
+  const start = Date.parse(a.time)
+  const end = start + HOUR
+  const trade = latestPricedHour(
+    grid.filter((g) => Date.parse(g.time) >= start && Date.parse(g.time) < end),
+    prices,
+  )
+  return {
+    start,
+    end,
+    received: a.received + b.received,
+    returned: a.returned + b.returned,
+    mwh: (a.totalMw + b.totalMw) / 2,
+    trade: trade?.end === end ? trade : undefined,
+    lastCut: b.totalMw ? b.time : a.totalMw ? a.time : undefined,
+  }
+}
+
 export const costTypes = [
   'Wholesale power',
   'Networks',
@@ -108,6 +129,13 @@ export function billBreakdown(region: string) {
 }
 
 export const references = {
+  bids: 'https://bmrs.elexon.co.uk/derived-data',
+  cashflows:
+    'https://bmrs.elexon.co.uk/api-documentation/endpoint/balancing/settlement/indicative/cashflows/all/%7BbidOffer%7D/%7BsettlementDate%7D',
+  acceptances:
+    'https://bmrs.elexon.co.uk/api-documentation/endpoint/balancing/settlement/acceptance/volumes/all/%7BbidOffer%7D/%7BsettlementDate%7D',
+  bidSign:
+    'https://assets.elexon.co.uk/wp-content/uploads/sites/11/2017/11/28161134/TOR-October-2017.pdf#page=21',
   flows: 'https://bmrs.elexon.co.uk/generation-by-fuel-type',
   index: 'https://bmrs.elexon.co.uk/balancing',
   trade:

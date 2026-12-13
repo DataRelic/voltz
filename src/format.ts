@@ -27,12 +27,23 @@ export const longDay = (date: Date | number | string) => longFormat.format(new D
 export const zone = (date: Date | number | string) =>
   zoneFormat.formatToParts(new Date(date)).find((p) => p.type === 'timeZoneName')?.value ?? 'UK'
 export const atTime = (time: Date | number | string) => gbDay(time) + ' · ' + gbTime(time)
+export const timeWindow = (start: number, end: number) => {
+  const sameDate = gbDay(start) === gbDay(end)
+  return (
+    atTime(start) +
+    (zone(start) !== zone(end) ? ' ' + zone(start) : '') +
+    ' – ' +
+    (sameDate ? gbTime(end) : atTime(end)) +
+    ' ' +
+    zone(end)
+  )
+}
 export const farmName = (code: string, published: string, site?: string) =>
   code === 'DOREW' ? 'Dorenell' : (site?.replace(/ Wind Farm$/i, '') ?? published)
 export const num = (x: number) => numberFormat.format(x)
+export const flowMw = (mw: number) => (mw !== 0 && Math.abs(mw) < 1 ? '<1' : num(Math.abs(mw)))
 export const gw = (mw: number) => (Math.abs(mw) / 1000).toFixed(2)
-export const unitPower = (mw: number) =>
-  Math.abs(mw) < 1000 ? num(Math.abs(mw)) + ' MW' : gw(mw) + ' GW'
+export const unitPower = (mw: number) => (Math.abs(mw) < 1000 ? flowMw(mw) + ' MW' : gw(mw) + ' GW')
 export const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '')
 export const money = (val: number, decimal = 2) =>
   (val < 0 ? '−' : '') +
@@ -43,6 +54,12 @@ export const money = (val: number, decimal = 2) =>
   })
 export const largeMoney = (x: number) =>
   Math.abs(x) >= 1e6 ? money(x / 1e6) + 'm' : Math.abs(x) >= 1e3 ? money(x / 1e3, 1) + 'k' : money(x, 0)
+export const netWindPayment = (d: { received: number; returned: number }) => {
+  const net = d.received - d.returned
+  return Math.abs(net) < 0.005
+    ? '£0 net'
+    : money(Math.abs(net), Math.abs(net) < 1 ? 2 : 0) + (net > 0 ? ' net to farms' : ' net from farms')
+}
 export const euros = (x: number) => (x < 0 ? '−' : '') + '€' + Math.abs(x).toFixed(2)
 export const clockDirection = (deg: number) =>
   ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(deg / 45) % 8]

@@ -4,7 +4,7 @@ import { MINUTE } from '../../shared/snapshot.ts'
 import { findAt, neighbours, netFor, type Cable } from '../../shared/power.ts'
 import type { Point } from '../../shared/geo.ts'
 import { useVoltz } from '../session.tsx'
-import { euros, num } from '../format.ts'
+import { euros, flowMw } from '../format.ts'
 import { flowDirection, flowColour, css } from '../components/Atoms.tsx'
 import { locate, type View } from './camera.ts'
 
@@ -68,7 +68,7 @@ export function CableMap({ view }: { view: View }) {
   const [hover, setHover] = useState<string>()
   const picked = hover ?? v.neighbour
   const markets = v.scene === 'Costs'
-  const links = v.reductions ? v.cut?.transfer?.links : v.frame.links
+  const links = v.reductions ? v.cut?.links : v.frame.links
   if (!links) return null
   const choose = (slug: string) => {
     if (v.reductions) {
@@ -134,7 +134,7 @@ export function CableMap({ view }: { view: View }) {
                       <title>
                         {c.name +
                           ' · ' +
-                          num(Math.abs(mw)) +
+                          flowMw(mw) +
                           ' MW ' +
                           (mw > 0 ? 'to GB' : mw < 0 ? 'from GB' : '')}
                       </title>
@@ -152,8 +152,7 @@ export function CableMap({ view }: { view: View }) {
         if (!view.visible(point, -30)) return null
         const info = n.zone && v.feeds[n.zone]?.data
         const price = info && findAt(info.prices, v.time, info.interval * MINUTE)
-        const flow =
-          net === 0 ? 'no net flow' : num(Math.abs(net)) + ' MW ' + (net > 0 ? 'to GB' : 'from GB')
+        const flow = net === 0 ? 'no net flow' : flowMw(net) + ' MW ' + (net > 0 ? 'to GB' : 'from GB')
         const offsets: Record<string, Point> = {
           no: !markets && view.width >= 480 ? [61, 18] : [3, -Math.max(3, 25 - 45 * scale)],
           dk: [5, -Math.max(5, 24 - 55 * scale)],
@@ -199,7 +198,7 @@ export function CableMap({ view }: { view: View }) {
             ) : (
               <>
                 <span className="map-flow">
-                  {num(Math.abs(net))}
+                  {flowMw(net)}
                   <small>MW</small>
                 </span>
                 <span className="flow-direction">

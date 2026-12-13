@@ -232,10 +232,10 @@ function SiteDetail({ site }: { site: Station }) {
   const scheduled = v.plan?.mw[site.id]
   const recent =
     v.feeds.plans?.data.filter((p) => Date.parse(p.time) <= v.time && p.mw[site.id] !== undefined) ?? []
-  const cut = v.feeds.curtailment?.data.findLast((c) =>
-    c.sites.some((s) => units[site.id]?.some((key) => key.startsWith(s.code + '-'))),
+  const cut = v.reductionsData.events.findLast((c) =>
+    c.sites.some((s) => v.farms.get(s.code)?.id === site.id),
   )
-  const reduction = cut?.sites.find((s) => units[site.id]?.some((key) => key.startsWith(s.code + '-')))
+  const reduction = cut?.sites.find((s) => v.farms.get(s.code)?.id === site.id)
   function close() {
     v.setSite(undefined)
     v.resetMap()
@@ -286,7 +286,14 @@ function SiteDetail({ site }: { site: Station }) {
           </p>
         )}
         {cut && reduction && (
-          <button className="cut-detail" onClick={() => v.open('cuts')}>
+          <button
+            className="cut-detail"
+            onClick={() => {
+              v.select('Wind', 'Reductions')
+              v.chooseCut(cut.time)
+              v.setFarmCode(reduction.code)
+            }}
+          >
             <LineItem label="Wind reduction" note={atTime(cut.time)} value={unitPower(reduction.mw)} />
           </button>
         )}

@@ -14,6 +14,7 @@ Voltz covers England, Scotland and Wales. Northern Ireland appears as a connecte
 | Open-Meteo | Hourly | 120 m wind speed and direction, including forecast hours |
 | Demand update | 6 hours and after 08:36 UTC | Published transfers and half-hourly national demand |
 | Wind reductions | 12 hours and after 08:40 UTC | Recorded wind reductions, excluding periods without a reduction |
+| Wind bids | Check for a new half hour every 5 minutes, refresh the register and full window daily | Elexon provisional acceptances and bid cashflows for registered wind units |
 | Balancing, transmission constraints and boundary costs | 12 hours | The three NESO series are generally published weekly |
 | European day-ahead prices | 6 hours per zone | Prices for published market intervals, including the following day when available |
 
