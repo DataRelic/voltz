@@ -3,6 +3,7 @@ import { gzipSync } from 'node:zlib'
 import { readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { assessMonitoring, type MonitoringReport } from '../shared/monitor.ts'
 import type { Snapshot } from '../shared/snapshot.ts'
 import { STALE } from '../shared/snapshot.ts'
 
@@ -40,13 +41,27 @@ function representation(body: Buffer, mime: string, cache: string) {
     res.end(req.method === 'HEAD' ? undefined : payload)
   }
 }
-export async function staticSite(root: string) {
+// Resolve social metadata once from operator configuration. The request Host
+// header is untrusted and may refer to a proxy or container port.
+function absolutePreviews(html: string, address: string) {
+  const url = new URL(address)
+  if (!['https:', 'http:'].includes(url.protocol) || url.href !== url.origin + '/')
+    throw new Error('VOLTZ_SITE_URL must be a root HTTP or HTTPS URL.')
+  return html
+    .replaceAll('content="/voltz-preview.png"', 'content="' + url.href + 'voltz-preview.png"')
+    .replace('property="og:url" content="/"', 'property="og:url" content="' + url.href + '"')
+}
+
+export async function staticSite(root: string, siteURL?: string) {
   const files = new Map<string, ReturnType<typeof representation>>()
   for (const name of await readdir(root, { recursive: true })) {
     const mime = types[path.extname(name)]
     if (!mime) continue
     const cache = name.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'no-cache'
-    files.set('/' + name, representation(await readFile(path.join(root, name)), mime, cache))
+    let bytes = await readFile(path.join(root, name))
+    if (name === 'index.html' && siteURL)
+      bytes = Buffer.from(absolutePreviews(bytes.toString(), siteURL))
+    files.set('/' + name, representation(bytes, mime, cache))
   }
   const main = files.get('/index.html')
   if (!main) throw new Error('Missing build. Run npm run build first.')
@@ -69,6 +84,7 @@ export async function staticSite(root: string) {
 export function handler(
   get: () => Snapshot,
   site: (req: IncomingMessage, res: ServerResponse) => unknown,
+  readiness: () => MonitoringReport = () => assessMonitoring(get(), { now: Date.now() }),
 ) {
   let prev: Snapshot | undefined
   let snapshot: ReturnType<typeof representation>
@@ -82,6 +98,8 @@ export function handler(
       return
     }
     const pathname = req.url?.split('?')[0]
+    if (pathname === '/api/snapshot' || pathname?.startsWith('/data/'))
+      res.setHeader('Link', '</about.html#credits>; rel="describedby"')
     if (pathname === '/api/snapshot') {
       const data = get()
       if (data !== prev) {
@@ -109,6 +127,15 @@ export function handler(
           failed: state.failed,
         }),
       )
+      return
+    }
+    if (pathname === '/readyz') {
+      const report = readiness()
+      res.writeHead(report.ready ? 200 : 503, {
+        'Content-Type': types['.json'],
+        'Cache-Control': 'no-store',
+      })
+      res.end(req.method === 'HEAD' ? undefined : JSON.stringify(report))
       return
     }
     site(req, res)

@@ -154,3 +154,36 @@ test('HTTP service distinguishes waiting, delayed and live status, compresses an
   assert.deepEqual((await health()).failed, ['solar'])
   assert.equal(await (await fetch(url + '/api/snapshot', { method: 'HEAD' })).text(), '')
 })
+
+test('social tags use the configured origin and reject unsafe or ambiguous URLs', async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'voltz-site-'))
+  await writeFile(
+    path.join(dir, 'index.html'),
+    '<meta property="og:url" content="/" /><meta property="og:image" content="/voltz-preview.png" /><meta name="twitter:image" content="/voltz-preview.png" />',
+  )
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  for (const origin of [
+    'file:///tmp',
+    'javascript:alert(1)',
+    'https://example.test/a',
+    'https://user@example.test',
+    'https://example.test/?x=1',
+  ]) {
+    await assert.rejects(staticSite(dir, origin))
+  }
+  const server = createServer(
+    handler(() => ({ feeds: {}, failed: [] }), await staticSite(dir, 'https://example.test')),
+  )
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => {
+    server.close()
+    server.closeAllConnections()
+  })
+  const result = await fetch('http://127.0.0.1:' + (server.address() as AddressInfo).port + '/', {
+    headers: { 'X-Forwarded-Host': 'other.test' },
+  })
+  const html = await result.text()
+  assert.ok(html.includes('property="og:url" content="https://example.test/"'))
+  assert.equal(html.split('https://example.test/voltz-preview.png').length, 3)
+})
