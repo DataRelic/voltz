@@ -17,7 +17,7 @@ import { annualBill, initialQuarter, regions } from '../shared/bills.ts'
 import { regionCodes } from '../shared/context.ts'
 import type { GridFrame } from '../shared/grid.ts'
 import { CYCLE, HOUR, MINUTE } from '../shared/snapshot.ts'
-import { gbTime, zone } from '../src/format.ts'
+import { gbTime, money, unitPence, zone } from '../src/format.ts'
 import { readFileSync } from 'node:fs'
 
 const base = Date.parse('2026-10-25T00:00:00Z')
@@ -72,6 +72,21 @@ test('a calendar clock change still has 288 five minute intervals in a rolling d
   assert.equal(historyEnding(frames, base + 299 * CYCLE).length, 288)
   assert.equal(gbTime(base), gbTime(base + HOUR))
   assert.notEqual(zone(base), zone(base + HOUR))
+})
+test('wholesale prices in pence per household unit preserve zero and negative prices', () => {
+  assert.equal(unitPence(100), '10.00p')
+  assert.equal(unitPence(150.93), '15.09p')
+  assert.equal(unitPence(99.95), '10.00p')
+  assert.equal(unitPence(0), '0.00p')
+  assert.equal(unitPence(-23.56), '-2.36p')
+})
+test('the example household pays for electricity used and 365 daily charges', () => {
+  const bill = annualBill('GB', 2500, 0)
+  assert.equal(money(bill.energy), '£658.00')
+  assert.equal(money(bill.fixed), '£200.13')
+  assert.equal(money(bill.total), '£858.13')
+  assert.equal(money(bill.total / 12), '£71.51')
+  assert.equal(money(annualBill('GB', 0, 0).total), '£200.13')
 })
 test('electricity-only Ofgem benchmarks align with the shape and consumption codes', () => {
   const shapes = JSON.parse(readFileSync('public/data/regions.json', 'utf8'))

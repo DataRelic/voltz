@@ -54,11 +54,16 @@ export const money = (val: number, decimal = 2) =>
   })
 export const largeMoney = (x: number) =>
   Math.abs(x) >= 1e6 ? money(x / 1e6) + 'm' : Math.abs(x) >= 1e3 ? money(x / 1e3, 1) + 'k' : money(x, 0)
+// 1 MWh = 1,000 kWh and £1 = 100p. Round only the final, displayed price.
+const pence = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export const unitPence = (gbpPerMwh: number) => pence.format(gbpPerMwh / 10) + 'p'
 export const netWindPayment = (d: { received: number; returned: number }) => {
   const net = d.received - d.returned
   return Math.abs(net) < 0.005
-    ? '£0 net'
-    : money(Math.abs(net), Math.abs(net) < 1 ? 2 : 0) + (net > 0 ? ' net to farms' : ' net from farms')
+    ? '£0 after repayments'
+    : 'Overall, farms ' +
+        (net > 0 ? 'received ' : 'paid back ') +
+        money(Math.abs(net), Math.abs(net) < 1 ? 2 : 0)
 }
 export const euros = (x: number) => (x < 0 ? '−' : '') + '€' + Math.abs(x).toFixed(2)
 export const clockDirection = (deg: number) =>

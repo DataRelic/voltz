@@ -14,7 +14,7 @@ export type FuelFilter = StationFuel | 'all' | 'anyWind'
 export type CountryFilter = Station['country'] | 'All GB'
 export type CostView = 'Markets' | 'Balancing' | 'Network'
 export type Dialog =
-  'sources' | 'regions' | 'cuts' | 'cables' | 'balances' | 'trade' | 'bills' | 'why' | null
+  'sources' | 'regions' | 'cuts' | 'cables' | 'balances' | 'trade' | 'bills' | 'why' | 'power' | null
 export const topics = ['Imports', 'Grid limits', 'Your bill', 'Decisions'] as const
 export type Topic = (typeof topics)[number]
 export const whyRoutes: Record<Topic, string> = {
@@ -408,6 +408,15 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
   const state = {
     data,
     feeds,
+    // The latest published half hour can trail the five-minute grid clock.
+    // Replay and all monetary calculations require the exact matching period.
+    price: findAt(feeds.market?.data.price, time, live ? 2 * HOUR : HOUR / 2),
+    demand: findAt(feeds.market?.data.demand, time, live ? 2 * HOUR : HOUR / 2),
+    demandForecast: (feeds.market?.data.demandForecast ?? []).filter(
+      (f) => Date.parse(f.time) > current && Date.parse(f.time) <= current + 24 * HOUR,
+    ),
+    windAtTarget: forecast ? findAt(feeds.market?.data.windForecast, target, HOUR) : undefined,
+    balance: feeds.balancing?.data.find((d) => d.date === costDate) ?? feeds.balancing?.data.at(-1),
     network,
     offline,
     clock,

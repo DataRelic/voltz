@@ -158,7 +158,7 @@
   .scene-Wind .left-side {
     gap: calc(10 * var(--u));
   }
-  .scene-Wind .left-side .hero-value {
+  .scene-Wind:not(.reductions) .left-side .hero-value {
     font-size: clamp(48px, 8.4vh, 74px);
   }
   .scene-Wind .left-side .main-stat > .note {
@@ -212,6 +212,7 @@
   }
   .monitor.reductions .main-stat .note {
     font-size: 11px;
+    grid-area: 2 / 2 / 4 / 3;
   }
   .cut-timeline .time-lead .kicker {
     font-size: 9px;

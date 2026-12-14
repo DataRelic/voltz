@@ -104,11 +104,11 @@ export function latestWindHour(bids: WindBids[], grid: GridFrame[], prices: Time
 }
 
 export const costTypes = [
-  'Wholesale power',
-  'Networks',
-  'Operations & debt',
-  'Policy costs',
-  'Other allowances',
+  'Buying electricity',
+  'Power lines and cables',
+  'Running costs and unpaid bills',
+  'Government schemes',
+  'Other supplier costs',
 ] as const
 export const capRows = components as Record<string, number[][]>
 export function billBreakdown(region: string) {

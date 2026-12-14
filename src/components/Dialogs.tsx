@@ -5,15 +5,26 @@ import { atTime, farmName, flowMw, gw, largeMoney, money, num, unitPower, zone }
 import {
   estimateDemand,
   estimateTrade,
+  exchange,
   findAt,
   linkTotals,
   neighbours,
+  output,
   sum,
 } from '../../shared/power.ts'
 import { HOUR, CYCLE } from '../../shared/snapshot.ts'
 import { annualBill, quarters } from '../../shared/bills.ts'
 import { benchmarkSource } from '../../shared/benchmark.ts'
-import { FlowIcon, flowColour, flowDirection, Kicker, LineItem, More, Trace } from './Atoms.tsx'
+import {
+  FlowIcon,
+  flowBalance,
+  flowColour,
+  flowDirection,
+  Kicker,
+  LineItem,
+  More,
+  Trace,
+} from './Atoms.tsx'
 import { Sources, Outside } from './Sources.tsx'
 import { Explanation } from './Explanation.tsx'
 import { BidAmounts } from './BidAmounts.tsx'
@@ -24,10 +35,11 @@ const titles: Record<NonNullable<Dialog>, string> = {
   sources: 'Data sources & methods',
   regions: 'Demand across Britain',
   cuts: 'Wind reductions',
-  cables: 'Interconnectors',
-  trade: 'Wholesale value estimates',
+  power: 'How to read the power figures',
+  cables: 'Power cables linking Britain to its neighbours',
+  trade: 'What is the electricity worth?',
   balances: 'Balancing costs',
-  bills: 'Understanding regional bills',
+  bills: 'What would this home pay?',
 }
 
 export function Dialogs() {
@@ -51,6 +63,7 @@ export function Dialogs() {
     trade: Trade,
     balances: Balances,
     bills: Bills,
+    power: PowerGuide,
   }[v.dialog]
   const close = () => {
     if (v.reductions) v.setNeighbour(undefined)
@@ -87,6 +100,115 @@ export function Dialogs() {
   )
 }
 
+function PowerGuide() {
+  const v = useVoltz()
+  const trade = exchange(v.frame)
+  const wind = v.frame.fuels.WIND
+  const total = output(v.frame)
+  return (
+    <>
+      {v.scene === 'Flows' ? (
+        <>
+          <Kicker>All ten cables · {atTime(v.time)}</Kicker>
+          <LineItem label="Power into Britain" value={num(trade.incoming) + ' MW'} colour="var(--in)" />
+          <LineItem
+            label="Power out of Britain"
+            value={num(trade.outgoing) + ' MW'}
+            colour="var(--out)"
+          />
+          <LineItem label={flowBalance(trade.net)} value={num(Math.abs(trade.net)) + ' MW'} />
+          <p>
+            Some cables can bring power in while others send it out. The headline shows the difference.
+            The map shows the overall direction for each neighbour.
+          </p>
+          <More onClick={() => v.open('cables')}>Compare individual cables</More>
+        </>
+      ) : v.scene === 'Demand' ? (
+        <>
+          <Kicker>Power drawn from Britain’s grid</Kicker>
+          <p>
+            {v.demand && (
+              <>
+                In the half hour starting {atTime(v.demand.time)}, grid demand averaged{' '}
+                <b>{num(v.demand.value)} MW</b>.{' '}
+              </>
+            )}
+            A home using its own solar panels needs less power from the grid. Exports and power used to
+            pump water uphill for storage are counted separately.
+          </p>
+          <p>
+            The map shows the estimated grams of CO₂ released for each unit of electricity people used.
+            A lower number means less CO₂ per unit.
+          </p>
+          <More onClick={() => v.open('regions')}>Compare Scotland, England and Wales</More>
+        </>
+      ) : v.scene === 'Wind' ? (
+        <>
+          <Kicker>Wind power and wind speed</Kicker>
+          <p>
+            {v.forecast ? (
+              v.windAtTarget && (
+                <>
+                  The grid operator expects <b>{num(v.windAtTarget.value)} MW</b> of wind power at{' '}
+                  {atTime(v.windAtTarget.time)}.{' '}
+                </>
+              )
+            ) : (
+              <>
+                Monitored wind farms produced an average of <b>{num(wind)} MW</b> over five minutes
+                {total > 0 && (
+                  <>, {((100 * wind) / total).toFixed(1)}% of the power recorded at GB stations</>
+                )}
+                .{' '}
+              </>
+            )}
+            The map shows estimated wind speed in miles per hour, 120 metres above the surface. Arrows
+            point where the wind is blowing.
+          </p>
+          <p>
+            Weather, turbine limits and requests from the grid operator can all affect how much power a
+            wind farm produces.
+          </p>
+        </>
+      ) : (
+        <>
+          <Kicker>Generation in Great Britain</Kicker>
+          <p>
+            In the five minutes starting {atTime(v.time)}, monitored stations in Britain produced an
+            average of <b>{num(total)} MW</b>. Each percentage is a share of that total. The solar
+            estimate covers panels across Britain and is shown separately.
+          </p>
+          <p>
+            The total leaves out imports. When a storage station pumps water uphill it uses electricity.
+            We count its output when the water runs back down to generate power.
+          </p>
+          <p>
+            The station list shows how much each site was designed to produce. Switch to planned power
+            to see what stations said they expected to produce for a particular half hour.
+          </p>
+        </>
+      )}
+      <h3>How much is a gigawatt?</h3>
+      <p>
+        Power is the rate at which electricity is produced or used. One gigawatt (GW) equals 1,000
+        megawatts (MW). Running a million 1 kW heaters at once would draw 1 GW.
+      </p>
+      <h3>What does the extra “h” mean?</h3>
+      <p>
+        A 1 kW heater running for an hour uses one kilowatt-hour (kWh). That’s one unit on your
+        electricity bill. One megawatt-hour (MWh) is 1,000 units. One gigawatt-hour (GWh) is a million
+        units.
+      </p>
+      {v.scene === 'Flows' && (
+        <p>
+          Grid frequency tells us how closely supply and demand match. The grid operator aims for 50
+          cycles per second (50 Hz).
+        </p>
+      )}
+    </>
+  )
+}
+
 function CableTable() {
   const v = useVoltz()
   const past = v.reductions
@@ -105,7 +227,7 @@ function CableTable() {
   return (
     <>
       <Kicker>
-        GB end · {atTime(time)} {zone(time)}
+        Measured in Britain · {atTime(time)} {zone(time)}
       </Kicker>
       <p>
         {past
@@ -113,12 +235,12 @@ function CableTable() {
             ? 'NESO half-hour averages during this wind reduction.'
             : 'Elexon half-hour averages from six five-minute readings during this wind reduction.'
           : 'Five-minute average power.'}{' '}
-        Each line shows the direction of metered flow and the cable’s rated capacity.
+        Each row shows which way power moved and how much the cable was designed to carry.
       </p>
       <div className="table-head cable-row">
-        <span>Link</span>
+        <span>Cable</span>
         <span>Flow</span>
-        <span>Rating</span>
+        <span>Maximum</span>
       </div>
       {rows.map(({ n, c, mw }) => (
         <Row
@@ -146,14 +268,15 @@ function CableTable() {
           <h3>Energy over the last 24 hours</h3>
           <p>
             {gw(imported)} GWh entered Britain and {gw(exported)} GWh left, across {v.frames.length} of
-            288 possible readings to {atTime(v.current + CYCLE)}. The map combines the cables for each
-            neighbour, so individual flows can cancel out.
+            288 possible readings to {atTime(v.current + CYCLE)}. A gigawatt-hour (GWh) is a million
+            household units of electricity. Cables to the same country can carry power in opposite
+            directions. The map shows the difference.
           </p>
         </>
       )}
       <p>
-        Arcs connect approximate endpoints. They show direction, not surveyed seabed routes. Northern
-        Ireland operates in the all-island electricity market with Ireland.
+        The cable routes on the map are approximate. Northern Ireland shares an electricity market with
+        Ireland. Both are outside the Great Britain grid.
       </p>
     </>
   )
@@ -249,10 +372,7 @@ function WindCuts() {
         <>
           <LineItem label="Into GB" value={flowMw(d.trade.incoming) + ' MW'} colour="var(--in)" />
           <LineItem label="Out of GB" value={flowMw(d.trade.outgoing) + ' MW'} colour="var(--out)" />
-          <LineItem
-            label={d.trade.net > 0 ? 'Net imports' : d.trade.net < 0 ? 'Net exports' : 'Net flow'}
-            value={flowMw(d.trade.net) + ' MW'}
-          />
+          <LineItem label={flowBalance(d.trade.net)} value={flowMw(d.trade.net) + ' MW'} />
           <More onClick={() => v.open('cables')}>Inspect all 10 readings</More>
         </>
       ) : (
@@ -261,8 +381,8 @@ function WindCuts() {
       {matched > 0 && (
         <p>
           Between {atTime(recorded[0].time)} and {atTime(recorded.at(-1)!.time)}, {matched} of{' '}
-          {recorded.length} half hours with recorded cuts had all ten cable readings. GB was a net
-          importer in {netImports} and a net exporter in {netExports}.
+          {recorded.length} half hours with recorded cuts had all ten cable readings. More power came
+          into Britain in {netImports} of them and more went out in {netExports}.
           {matched - netImports - netExports > 0 ? ' The rest were balanced.' : ''}
         </p>
       )}
@@ -315,13 +435,13 @@ function Regions() {
   const transfers = v.feeds.transfers?.data ?? []
   const [stamp, choose] = useState<string>()
   const transfer = transfers.find((r) => r.time === stamp) ?? transfers.at(-1)
-  const demand = findAt(v.market?.demand, v.time, 2 * HOUR)
-  const fc = v.market?.demandForecast ?? []
+  const demand = v.demand
+  const fc = v.demandForecast
   const peak = fc.toSorted((a, b) => b.value - a.value)[0]
   const region = v.regional
   return (
     <>
-      <Kicker>National demand</Kicker>
+      <Kicker>Electricity drawn from the GB grid</Kicker>
       {demand && (
         <LineItem label="Observed in GB" note={atTime(demand.time)} value={unitPower(demand.value)} />
       )}
@@ -340,15 +460,18 @@ function Regions() {
         </>
       )}
       <p>
-        National demand excludes pumped storage, station transformers and electricity sent through
-        interconnectors. Local generation reduces the need for grid supply.
+        Local generators such as rooftop panels reduce how much power we need from the grid. This figure
+        leaves out exports, electricity used to pump water into storage and power used by station
+        transformers.
       </p>
       <h3>What each nation is using</h3>
       {region ? (
         <>
           <p>
-            NESO’s model estimates the fuel mix of electricity consumed at {atTime(region.time)}. It
-            follows power across regions, so its percentages describe consumption.
+            The grid operator estimates the sources of electricity used in each nation at{' '}
+            {atTime(region.time)}, including power from elsewhere. These are the four largest sources.
+            The number above them shows grams of CO₂ released per unit of electricity used. Lower means
+            less CO₂.
           </p>
           <div className="nation-grid">
             {(['Scotland', 'England', 'Wales'] as const).map((n) => {
@@ -393,14 +516,14 @@ function Regions() {
                 ? 'Scotland → England & Wales'
                 : transfer.scottishTransfer < 0
                   ? 'England & Wales → Scotland'
-                  : 'Scottish transfer'
+                  : 'Across the Scottish border'
             }
             value={unitPower(transfer.scottishTransfer)}
             colour="var(--in)"
           />
           <LineItem
             label="Scottish demand"
-            note="GB less England & Wales"
+            note="GB demand minus England and Wales"
             value={
               (transfer.demand < transfer.englandWalesDemand ? '−' : '') +
               unitPower(transfer.demand - transfer.englandWalesDemand)
@@ -409,8 +532,8 @@ function Regions() {
           <LineItem label="England & Wales demand" value={unitPower(transfer.englandWalesDemand)} />
           <LineItem label="GB national demand" value={unitPower(transfer.demand)} />
           <p>
-            These figures come from the daily update. The transfer measures power crossing the boundary.
-            It can include power arriving via other connections.
+            These figures come from a separate daily report. Electricity crossing the Scottish border
+            may have originally come from another country.
           </p>
           <More onClick={() => v.select('Bills')}>Compare household electricity prices</More>
         </>
@@ -430,19 +553,36 @@ function Trade() {
   const { imported, exported } = linkTotals(history)
   return (
     <>
-      <Kicker>Electricity used in Great Britain</Kicker>
+      <h3>The price suppliers see</h3>
+      <p>
+        Suppliers buy power on the wholesale market. We use a short-term trading price called the APX GB
+        index. It changes every half hour. A household bill also covers the wires, the supplier’s costs
+        and other charges.
+      </p>
+      <p>
+        One megawatt-hour (MWh) is 1,000 kilowatt-hours (kWh). Divide pounds per MWh by ten to get pence
+        per kWh. For example, £100 per MWh means 10p for one unit on your meter.
+      </p>
+      {prices.some((point) => point.value < 0) && (
+        <p>
+          When there’s more power available than buyers want, the wholesale price can fall below zero.
+          Some sellers then pay buyers to take electricity. Your own plan determines what you pay at
+          home.
+        </p>
+      )}
+      <Kicker>Estimated value of GB grid demand</Kicker>
       <More onClick={() => v.explain()}>Why import power?</More>
       {national?.matched ? (
         <>
           <LineItem
-            label="National demand"
+            label="Electricity drawn from the grid"
             note={gw(national.mwh) + ' GWh valued'}
             value={money(national.cost)}
           />
           <p>
             We matched {national.matched} of the 48 half hours ending at {atTime(national.end)} to the
-            APX GB index. Each half-hour average demand in MW is multiplied by 0.5 hours and then by its
-            £/MWh price.
+            GB wholesale price. For each half hour we multiply the average power in megawatts (MW) by
+            half an hour, then multiply that energy by the price per MWh.
           </p>
         </>
       ) : (
@@ -452,7 +592,7 @@ function Trade() {
         The estimate covers grid demand. Imports can supply that same demand, so adding the figures
         below would count some electricity twice.
       </p>
-      <Kicker>Cross-border flows · 24h to {atTime(v.current + CYCLE)}</Kicker>
+      <Kicker>Imports and exports · 24h to {atTime(v.current + CYCLE)}</Kicker>
       <p>
         These are estimates of wholesale value. Public readings cannot tell us what buyers and sellers
         actually paid.
@@ -461,24 +601,35 @@ function Trade() {
         <>
           <LineItem label="Imports" note={gw(imported) + ' GWh valued'} value={largeMoney(d.imports)} />
           <LineItem label="Exports" note={gw(exported) + ' GWh valued'} value={largeMoney(d.exports)} />
-          <LineItem label="Net import value" value={money(d.imports - d.exports)} />
+          <LineItem label="Imports minus exports" value={money(d.imports - d.exports)} />
+          <p>
+            {d.imports === d.exports ? (
+              'Both values were equal.'
+            ) : (
+              <>
+                At GB prices, {d.imports > d.exports ? 'imports' : 'exports'} were worth more over the
+                periods we could price.
+              </>
+            )}
+          </p>
         </>
       )}
       <h3>How the estimate works</h3>
       <p>
-        For each cable and each five-minute interval, average MW divided by 12 gives MWh. We multiply
-        this by the APX GB short-term index for the matching half hour. A negative market price
-        contributes a negative value. We add imports and exports separately before taking the
-        difference.
+        We total all the electricity coming in and going out separately. For each five-minute reading on
+        each cable, we divide the average power in MW by 12 to get MWh. We multiply by the APX index for
+        the matching half hour. A price below zero gives a negative value.
       </p>
       <p>
         {d.matched} of 288 possible periods have both prices and flows. Missing periods are excluded.
-        The calculation omits contract terms, congestion revenue and network charges. It cannot measure
-        government spending, corporate profits or a consumer bill.
+        This leaves out individual contracts, income from price differences between markets and network
+        charges. These estimates cannot tell us how much the government spent, how much profit anyone
+        made or what a household paid.
       </p>
       <p>
-        The European map shows day-ahead prices in euros, including the NO2 and DK1 bidding zones. GB
-        uses a different product in pounds. Neither series is a cable transaction price.
+        The European prices are agreed a day earlier and shown in euros. Norway covers the south (NO2)
+        and Denmark covers the west (DK1). The GB price covers later trades in pounds. The prices apply
+        to each market as a whole. A specific buyer may have paid a different price.
       </p>
     </>
   )
@@ -492,21 +643,28 @@ function Balances() {
     <>
       <h3>Keeping the grid in balance</h3>
       <p>
-        NESO pays for changes in generation or demand to balance the system and keep power within
-        network limits. The benchmark estimates monthly costs using wind penetration and wholesale
-        prices. The gap also reflects conditions the benchmark misses, including outages.
+        Britain’s grid operator, NESO, pays generators to produce more or less power and customers to
+        change when they use it. This helps keep supply and demand equal and avoids overloading lines.
+        NESO compares the monthly bill for this work with a model of what it would typically cost. That
+        estimate uses wholesale prices and the share of wind power. Faults and closed lines can make the
+        real cost higher.
       </p>
       <p>
         For example, the October 2026 report describes high wind output in the north and restrictions on
-        moving that electricity south. It reports £745m of balancing costs against £455m. The £290m
-        difference alone cannot tell us how much could have been avoided.
+        moving that electricity south. It reports £745m of balancing costs against a £455m estimate. The
+        £290m difference alone cannot tell us how much could have been avoided.
       </p>
       <Outside href={benchmarkSource}>NESO monthly report</Outside>
       <h3>Daily subtotals</h3>
       <p>
-        We add six published categories for each complete settlement day. They cover energy imbalance,
-        frequency control, positive and negative reserve, constraints and other services. Monthly
-        reports are reconciled separately.
+        The daily chart shows the sum of six services. Some payments go back to the grid operator and
+        reduce the cost. The monthly figures include further adjustments, so adding up individual days
+        can give a different answer.
+      </p>
+      <p>
+        The operator matches supply to demand and keeps the grid close to 50 cycles per second (50 Hz).
+        It also pays for backup that can raise or lower the power available at short notice. The
+        remaining categories cover grid limits and other services.
       </p>
       {days.length > 0 && (
         <LineItem
@@ -517,22 +675,24 @@ function Balances() {
       )}
       <h3>Why NESO intervenes</h3>
       <p>
-        Thermal limits restrict the power that circuits can carry. Voltage control holds voltage within
-        its allowed range. Inertia slows changes in frequency. Operators can also limit how much
-        generation might disappear in a single event.
+        Power lines heat up as they carry more electricity. To stop them overheating, NESO can ask a
+        generator on one side of a busy line to turn down and another on the other side to turn up.
+        These are called thermal constraints.
       </p>
       <p>
-        The nationwide constraint breakdown is published separately. Its figures can differ from the
-        constraints line in daily balancing data, even for the same day. NESO can reclassify actions
-        after the event.
+        The operator also pays to keep voltage steady, slow sudden changes to the grid’s frequency
+        (inertia) and limit how much power could be lost if a large plant or cable failed. NESO
+        publishes these costs separately. It can revise how it groups costs, so the grid limits figure
+        can differ between reports for the same day.
       </p>
       <Outside href="https://www.neso.energy/data-portal/constraint-breakdown">
         Constraint breakdown
       </Outside>
-      <h3>Thermal constraints</h3>
+      <h3>What the six areas on the map mean</h3>
       <p>
-        All six published boundary groups are shown when available. They measure the cost of managing
-        limits on power transfer. They cannot tell us how much any particular wind farm was paid.
+        Each line marks a group of power routes between areas. The amount is the cost of keeping those
+        routes within their limits. It covers only part of the national figure and cannot tell us how
+        much a particular wind farm received.
       </p>
       <Outside href="https://www.neso.energy/data-portal/thermal-constraint-costs">
         NESO boundary map and costs
@@ -550,35 +710,54 @@ function Balances() {
 function Bills() {
   const v = useVoltz()
   const values = quarters.map((_, i) => annualBill(v.region, v.usage, i))
+  const bill = values[v.quarter]
   return (
     <>
-      <More onClick={() => v.explain('Your bill')}>Where does the money go?</More>
+      <h3>One home, one year of electricity</h3>
+      <p>
+        At {bill.name} rates for {quarters[v.quarter].label}, a household using{' '}
+        <b>{num(v.usage)} kWh</b> a year would pay <b>{money(bill.total)}</b> if those prices lasted all
+        year. This covers everyone in the home. Gas is separate.
+      </p>
+      <p>
+        A kilowatt-hour (kWh) is one unit on your electricity bill. Multiply the units used by the price
+        per unit ({bill.unit.toFixed(2)}p), then add the standing charge ({bill.standing.toFixed(2)}p a
+        day) for 365 days. We use the full rates before rounding them for display. Dividing by 12 gives{' '}
+        {money(bill.total / 12)} per month on average.
+      </p>
+      <h3>What if prices change?</h3>
+      <p>
+        Ofgem sets a price cap every three months. It limits rates on a standard variable plan. There’s
+        no limit on your total bill. Both examples use Direct Debit and a single electricity price all
+        day.
+      </p>
       <Kicker>
-        {values[0].name} · {num(v.usage)} kWh a year
+        {bill.name} rates · {num(v.usage)} kWh a year
       </Kicker>
       {values.map((row, i) => (
         <LineItem
           key={i}
           label={quarters[i].label}
           note={row.unit.toFixed(2) + 'p/kWh + ' + row.standing.toFixed(2) + 'p/day'}
-          value={money(row.total)}
+          value={money(row.total) + ' a year'}
         />
       ))}
-      <h3>Why generating more nearby doesn’t guarantee a lower bill</h3>
+      <h3>Why can prices differ from one area to the next?</h3>
       <p>
-        Great Britain shares a national wholesale market. Ofgem’s cap for default tariffs includes
-        wholesale energy alongside other costs, such as distribution networks, supplier operations and
-        policy costs. Some costs vary by region. A station nearby doesn’t set your household tariff.
+        Suppliers buy electricity in one market across Great Britain, even if you live next to a wind
+        farm. The cost of getting power to homes varies by area. Ofgem takes local network costs into
+        account when setting the cap.
+      </p>
+      <More onClick={() => v.explain('Your bill')}>Where does the money go?</More>
+      <h3>What does the GB average mean?</h3>
+      <p>
+        We use Ofgem’s average prices across Great Britain and the yearly use you choose. This is an
+        example bill. We don’t average what households actually paid.
       </p>
       <p>
-        We use the single-rate Direct Debit electricity benchmark for each distribution area. We take
-        Ofgem’s annual nil-use charge, then divide the extra charge at 2,500 kWh by 2,500 for the unit
-        rate. The GB average uses Ofgem’s published average rates.
-      </p>
-      <p>
-        These figures show what a year at one quarter’s rates would cost. They include the temporary 0%
-        electricity VAT rate for both quarters. Actual bills depend on your tariff, usage and changes
-        during the year. Distribution boundaries are approximate.
+        For each region, Ofgem publishes the yearly cost at zero use and at 2,500 kWh. The first gives
+        the fixed cost. Dividing the difference by 2,500 gives the price per unit. Both periods include
+        the temporary 0% electricity VAT rate. Map boundaries are approximate.
       </p>
       <Outside href="https://www.ofgem.gov.uk/your-energy-supply/your-energy-bill/energy-price-cap-unit-rates-and-standing-charges">
         Ofgem rates and charges

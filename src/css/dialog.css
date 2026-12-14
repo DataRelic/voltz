@@ -56,6 +56,9 @@ dialog::backdrop {
   letter-spacing: -0.025em;
   font-weight: 550;
 }
+.modal-inner h3:first-child {
+  margin-top: 0;
+}
 .modal-inner p {
   font-size: 13px;
   line-height: 1.72;

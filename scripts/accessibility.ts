@@ -21,22 +21,32 @@ try {
   await page.evaluate(axe.source)
   for (const name of [
     'Flows',
+    'Flows guide',
     'Generation',
+    'Generation guide',
     'Demand',
+    'Demand guide',
     'Wind',
+    'Wind guide',
     'Reductions',
     'Wind payments',
     'Costs',
+    'Costs guide',
     'Balancing',
+    'Balancing guide',
     'Network',
+    'Network guide',
     'Bills',
+    'Bills guide',
     'Imports',
     'Grid limits',
     'Your bill',
     'Decisions',
     'Sources',
   ]) {
-    if (name === 'Wind payments') {
+    if (name.endsWith(' guide')) {
+      await page.getByRole('button', { name: 'What does this figure mean?' }).click()
+    } else if (name === 'Wind payments') {
       const amount = page.locator('.cut-payment')
       if (!(await amount.count())) continue
       await amount.click()
@@ -65,7 +75,7 @@ try {
     })
     violations.push(...result.map((v) => name + ' ' + v))
     console.info(name, result.length + ' violations')
-    if (name === 'Wind payments') await page.keyboard.press('Escape')
+    if (name === 'Wind payments' || name.endsWith(' guide')) await page.keyboard.press('Escape')
   }
   assert.deepEqual(violations, [])
 } finally {

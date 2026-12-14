@@ -75,7 +75,7 @@ export function FuelMix({ small = false }: { small?: boolean }) {
   }
   return (
     <section className={'mix' + (small ? ' mix-small' : '')}>
-      <PanelHeading>Generation mix</PanelHeading>
+      <PanelHeading>{small ? 'Power by source' : 'Power made in GB'}</PanelHeading>
       {!small && (
         <button className="ring" onClick={() => go('all')}>
           <svg viewBox="0 0 206 206" aria-hidden="true">
@@ -112,7 +112,7 @@ export function FuelMix({ small = false }: { small?: boolean }) {
             })}
           </svg>
           <span className="ring-inside">
-            <span>Metered</span>
+            <span>Grid output</span>
             <strong>{gw(total)}</strong>
             <span>GW</span>
           </span>

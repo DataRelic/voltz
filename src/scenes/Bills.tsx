@@ -33,21 +33,31 @@ export function BillSummary() {
   const color = v.region === 'GB' ? 'var(--in)' : heatColour(rank)
   return (
     <>
-      <div className="main-stat">
-        <Kicker>Electricity · Direct Debit</Kicker>
-        <Hero label={b.name} value={money(b.total, 0)} unit="/yr" colour={color} compact />
-        <p className="note">Annualised at {quarter.label} rates</p>
+      <div className="main-stat" id="household-estimate" tabIndex={-1}>
+        <Kicker>{b.name} rates</Kicker>
+        <Hero
+          label="Home electricity bill"
+          value={money(b.total, 0)}
+          unit="a year"
+          colour={color}
+          guide="bills"
+          compact
+        />
+        <p className="reading-context">
+          Estimate for <strong>one household</strong> using <strong>{num(v.usage)} kWh</strong> a year.
+          Assumes {quarter.label} prices for all 12 months.
+        </p>
         <div className="bill-delta">
           {v.region === 'GB' ? (
-            <>{money(rows[0].total - rows.at(-1)!.total)} between highest and lowest</>
+            <>{money(rows[0].total - rows.at(-1)!.total)} from lowest to highest bill</>
           ) : (
             <>
               {gap === 0 ? (
-                'Same as GB average'
+                'Same as at GB average rates'
               ) : (
                 <>
                   {gap > 0 ? <ArrowUp size={15} /> : <ArrowDown size={15} />}
-                  {money(Math.abs(gap))} {gap > 0 ? 'above' : 'below'} GB average
+                  {money(Math.abs(gap))} {gap > 0 ? 'more' : 'less'} than at GB rates
                 </>
               )}
             </>
@@ -55,30 +65,32 @@ export function BillSummary() {
         </div>
       </div>
       <div className="bill-detail division">
-        <PanelHeading>Where it goes</PanelHeading>
+        <PanelHeading>How it adds up</PanelHeading>
         <div className="flow-bar">
           <i style={{ width: (100 * b.energy) / b.total + '%' }} />
           <b />
         </div>
         <LineItem
-          label="Electricity"
-          note={b.unit.toFixed(2) + 'p per kWh'}
+          label="Electricity used"
+          note={num(v.usage) + ' kWh × ' + b.unit.toFixed(2) + 'p'}
           value={money(b.energy)}
           colour="var(--in)"
         />
         <LineItem
-          label="Standing charge"
-          note={b.standing.toFixed(2) + 'p per day'}
+          label="Fixed daily charge"
+          note={'365 days × ' + b.standing.toFixed(2) + 'p'}
           value={money(b.fixed)}
           colour="var(--out)"
         />
-        <LineItem label="Monthly average" value={money(b.total / 12)} />
+        <LineItem label="Per month on average" value={money(b.total / 12)} />
       </div>
       <div className="bill-bottom">
         <p className="note">
-          Ofgem single-rate cap benchmark. Actual tariffs and future rates can vary.
+          {v.usage === 0
+            ? 'The daily charge still applies even when you use no electricity.'
+            : 'Uses Ofgem’s capped Direct Debit rates. Your bill depends on your plan and how much you use.'}
         </p>
-        <More onClick={() => v.open('bills')}>Why do regions pay different rates?</More>
+        <More onClick={() => v.open('bills')}>How do prices vary by area?</More>
         <a className="subtle-link" href={quarter.source} target="_blank" rel="noreferrer">
           Ofgem rate table
           <ExternalLink size={13} />
@@ -91,6 +103,15 @@ export function BillSummary() {
 export function BillRanking() {
   const v = useVoltz()
   const rows = billRows(v.usage, v.quarter)
+  function chooseRegion(region: string) {
+    v.setRegion(region)
+    v.resetMap()
+    // On narrow screens the comparison list sits below the map and bill.
+    if (window.innerWidth <= 960) {
+      document.getElementById('household-estimate')?.focus({ preventScroll: true })
+      window.scrollTo({ top: 0, behavior: v.motion ? 'smooth' : 'instant' })
+    }
+  }
   return (
     <section className="bill-ranking">
       <PanelHeading
@@ -98,30 +119,24 @@ export function BillRanking() {
           <button
             className="text-button"
             aria-pressed={v.region === 'GB'}
-            onClick={() => {
-              v.setRegion('GB')
-              v.resetMap()
-            }}
+            onClick={() => chooseRegion('GB')}
           >
-            GB average
+            GB average rates
           </button>
         }
       >
         Regions
       </PanelHeading>
       <div className="caption">
-        <span>Distribution area</span>
-        <span>Annual cost</span>
+        <span>Same use in each area</span>
+        <span>Bill per year</span>
       </div>
       {rows.map((r, i) => (
         <button
           key={r.region}
           className="bill-row"
           aria-pressed={r.region === v.region}
-          onClick={() => {
-            v.setRegion(r.region)
-            v.resetMap()
-          }}
+          onClick={() => chooseRegion(r.region)}
           style={css({ '--accent': heatColour(i) })}
         >
           <i />
@@ -151,7 +166,7 @@ export function BillControls() {
     >
       <div className="usage-entry">
         <label htmlFor="kwh" className="kicker">
-          Annual use
+          Yearly use
         </label>
         <span>
           <input
@@ -191,7 +206,7 @@ export function BillControls() {
         </div>
       </div>
       <div className="period-picker">
-        <Kicker>Price cap period</Kicker>
+        <Kicker>Use prices from</Kicker>
         <div className="tabs" role="group" aria-label="Price cap period">
           {quarters.map((q, i) => (
             <button key={q.start} aria-pressed={v.quarter === i} onClick={() => v.setQuarter(i)}>

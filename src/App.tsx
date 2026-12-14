@@ -17,6 +17,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { lastChange, neighbours, netFor } from '../shared/power.ts'
+import { quarters } from '../shared/bills.ts'
 import { atTime, gbTime, longDay, num, unitPower, zone } from './format.ts'
 import {
   scenes,
@@ -156,9 +157,11 @@ function Header() {
           title={
             v.reductions
               ? 'Reported half hours · View data sources'
-              : v.live
-                ? 'Source status · grid period ' + atTime(v.current)
-                : 'Return to the latest reading'
+              : published
+                ? 'View report sources and dates'
+                : v.live
+                  ? 'Source status · grid period ' + atTime(v.current)
+                  : 'Return to the latest reading'
           }
         >
           <i />
@@ -237,7 +240,7 @@ function Insight() {
     return (
       <button className="insight" onClick={() => v.open('bills')}>
         <Info />
-        Electricity only · Rates vary by distribution area, payment method and meter.
+        Change the yearly use to compare the same household in 14 regions.
       </button>
     )
   if (v.reductions) {
@@ -246,11 +249,11 @@ function Insight() {
       <button className="insight" onClick={() => v.open('cuts')}>
         <Wind />
         {matched
-          ? 'GB was a net importer in ' +
+          ? 'GB imported more than it exported in ' +
             netImports +
             ' of ' +
             matched +
-            ' matched half hours with wind cuts.'
+            ' half hours with wind cuts and cable readings.'
           : 'Wind reductions are reported after delivery. View the method.'}
       </button>
     )
@@ -271,8 +274,10 @@ function Insight() {
       >
         <Info />
         {v.costView === 'Markets'
-          ? 'GB uses a short-term index. European prices are for the day-ahead market.'
-          : 'NESO revises monthly figures as settlement data comes in.'}
+          ? 'Suppliers buy ahead. A cheaper half hour may take months to affect your bill.'
+          : v.costView === 'Network'
+            ? 'The map shows where the grid operator paid to keep lines within their limits.'
+            : 'Select a month in the chart or a separate day on the bottom row.'}
       </button>
     )
   if ((v.scene === 'Generation' || v.scene === 'Demand') && latest)
@@ -310,6 +315,40 @@ function Insight() {
   )
 }
 
+function ReadingStamp() {
+  const v = useVoltz()
+  if (v.scene === 'Bills')
+    return (
+      <>
+        Ofgem rates <strong>{quarters[v.quarter].label}</strong>
+      </>
+    )
+  if (v.scene === 'Costs' && v.costView !== 'Markets') {
+    const report = v.costView === 'Network' ? v.network : v.balance
+    return (
+      <>
+        Daily costs <strong>{report ? longDay(report.date) : 'Pending'}</strong>
+      </>
+    )
+  }
+  const reading = v.reductions
+    ? { label: v.cut?.provisional ? 'Elexon' : 'NESO', time: v.cut?.time, period: '30 min' }
+    : v.scene === 'Costs'
+      ? { label: 'GB price', time: v.price?.time, period: '30 min' }
+      : v.scene === 'Demand'
+        ? { label: 'GB demand', time: v.demand?.time, period: '30 min' }
+        : v.forecast
+          ? { label: 'Wind forecast', time: v.windAtTarget?.time, period: '1 hour' }
+          : { label: 'GB grid', time: v.frame.time, period: '5 min' }
+  return (
+    <>
+      {reading.label}{' '}
+      <strong>{reading.time ? atTime(reading.time) + ' ' + zone(reading.time) : 'Pending'}</strong>
+      {reading.time && <span>· {reading.period}</span>}
+    </>
+  )
+}
+
 function Footer() {
   const v = useVoltz()
   const issues =
@@ -318,21 +357,7 @@ function Footer() {
     <footer>
       <span className="stamp">
         <span className="dot" />
-        {v.reductions ? (
-          <>
-            {v.cut?.provisional ? 'Elexon' : 'NESO'}{' '}
-            <strong>{v.cut ? atTime(v.cut.time) + ' ' + zone(v.cut.time) : 'Pending'}</strong>{' '}
-            <span>· 30 min</span>
-          </>
-        ) : (
-          <>
-            GB data{' '}
-            <strong>
-              {gbTime(v.current)} {zone(v.current)}
-            </strong>
-            <span>· 5 min</span>
-          </>
-        )}
+        <ReadingStamp />
       </span>
       <Insight />
       <button

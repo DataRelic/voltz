@@ -5,7 +5,18 @@ import { benchmarkSource, benchmarkYear, months } from '../../shared/benchmark.t
 import { estimateDemand, estimateTrade, findAt, neighbours, netFor } from '../../shared/power.ts'
 import { HOUR, MINUTE, CYCLE } from '../../shared/snapshot.ts'
 import { useVoltz } from '../session.tsx'
-import { atTime, euros, gbDay, gbTime, largeMoney, longDay, money, num, unitPower } from '../format.ts'
+import {
+  euros,
+  gbDay,
+  gbTime,
+  largeMoney,
+  longDay,
+  money,
+  num,
+  timeWindow,
+  unitPence,
+  unitPower,
+} from '../format.ts'
 import {
   css,
   FlowIcon,
@@ -49,7 +60,8 @@ export function CostSummary() {
 
 function MarketSummary() {
   const v = useVoltz()
-  const price = findAt(v.market?.price, v.time, HOUR / 2)
+  const price = v.price
+  const pending = price && Date.parse(price.time) + HOUR / 2 <= v.time
   const national = estimateDemand(v.market?.demand ?? [], v.market?.price ?? [])
   const estimate = estimateTrade(v.frames, v.market?.price ?? [])
   const span =
@@ -59,62 +71,78 @@ function MarketSummary() {
   return (
     <>
       <div className="main-stat">
-        <Kicker>GB wholesale</Kicker>
+        <Kicker>
+          {price
+            ? timeWindow(Date.parse(price.time), Date.parse(price.time) + HOUR / 2)
+            : 'GB · half-hour price'}
+        </Kicker>
         <Hero
-          label="Market index"
-          value={price ? money(price.value) : '—'}
-          unit="/MWh"
+          label="GB wholesale price"
+          guide="trade"
+          value={price ? unitPence(price.value) : '—'}
+          unit="per kWh"
           colour="var(--violet)"
           compact
         >
-          <div className="tick-change">
-            {price ? 'APX · ' + atTime(price.time) : 'No APX index for this period'}
+          <div className="reading-context">
+            {price ? (
+              <>
+                {pending ? 'Last published price' : 'Trading price'} before delivery costs.{' '}
+                <strong>{money(price.value)}</strong> per 1,000 kWh.
+              </>
+            ) : (
+              'No trading price for this half hour.'
+            )}
           </div>
         </Hero>
         {span.length > 0 && (
           <div className="price-range">
             <div>
               <small>24h low</small>
-              <b>{money(Math.min(...span))}</b>
+              <b>{unitPence(Math.min(...span))}</b>
             </div>
             <div>
               <small>24h high</small>
-              <b>{money(Math.max(...span))}</b>
+              <b>{unitPence(Math.max(...span))}</b>
             </div>
           </div>
         )}
       </div>
       <div className="division valuation">
-        <PanelHeading>Wholesale value</PanelHeading>
-        <p className="note">Estimates · rolling 24 hours</p>
+        <PanelHeading>Estimated value</PanelHeading>
+        <p className="note">Latest 24 hours at GB wholesale prices</p>
         <LineItem
-          label="GB demand"
+          label="Power used from GB grid"
           note={
             national
-              ? 'To ' + gbTime(national.end) + ' · ' + national.matched + '/48 periods'
+              ? '24 hours to ' +
+                gbTime(national.end) +
+                (national.matched < 48 ? ' · ' + national.matched + '/48 half hours' : '')
               : undefined
           }
           value={national?.matched ? largeMoney(national.cost) : '—'}
         />
         <div className="caption trade-period">
-          <span>Cross-border flows</span>
+          <span>
+            {estimate.matched < 288 ? estimate.matched + ' of 288 readings' : 'Across GB borders'}
+          </span>
           <span>To {gbTime(v.current + CYCLE)}</span>
         </div>
         <LineItem
-          label="Imports"
+          label="Imports into GB"
           value={estimate.matched ? largeMoney(estimate.imports) : '—'}
           colour="var(--in)"
         />
         <LineItem
-          label="Exports"
+          label="Exports from GB"
           value={estimate.matched ? largeMoney(estimate.exports) : '—'}
           colour="var(--out)"
         />
         <LineItem
-          label="Net imports"
+          label="Imports minus exports"
           value={estimate.matched ? largeMoney(estimate.imports - estimate.exports) : '—'}
         />
-        <p className="note">At GB index prices. Values overlap.</p>
+        <p className="note">Imports help meet demand. Actual prices paid can differ.</p>
         <More onClick={() => v.open('trade')}>How this is calculated</More>
       </div>
     </>
@@ -127,8 +155,10 @@ export function MarketRight() {
   if (chosen) return <LinkDetail country={chosen} />
   return (
     <section className="market-list">
-      <PanelHeading>European markets</PanelHeading>
-      <p className="note">Day-ahead · €/MWh · {gbTime(v.time)} UK</p>
+      <PanelHeading>European prices</PanelHeading>
+      <p className="note">
+        Prices agreed the day before for {gbTime(v.time)} UK time. Euros per 1,000 kWh (1 MWh).
+      </p>
       <div className="market-rows">
         {neighbours
           .filter((c) => c.zone)
@@ -145,7 +175,7 @@ export function MarketRight() {
                 <div>
                   <span style={{ color: flowColour(net) }}>
                     <FlowIcon value={net} size={13} />
-                    {unitPower(net)}
+                    {unitPower(net)} {net > 0 ? 'into GB' : net < 0 ? 'out of GB' : ''}
                   </span>
                   <small>
                     {c.zone}
@@ -161,7 +191,7 @@ export function MarketRight() {
         <ExternalLink size={14} />
       </a>
       <p className="note">
-        Different currencies and market periods apply. Arrows show measured power at the GB end.
+        Arrows show power crossing the cables. The prices above apply to each local market.
       </p>
       <More
         onClick={() => {
@@ -186,17 +216,21 @@ function BalanceSummary() {
           {month.name} {benchmarkYear}
         </Kicker>
         <Hero
-          label="Balancing cost"
+          label="Balancing the grid"
+          guide="balances"
           value={money(month.actual, 0)}
           unit="million"
           colour="var(--paper)"
           compact
         />
-        <p className="note">GB monthly outturn · NESO</p>
+        <p className="reading-context">
+          What Britain’s grid operator spent that month to match supply to demand and keep the grid
+          stable.
+        </p>
         <div className="benchmark-delta" style={{ color: flowColour(-delta) }}>
-          {money(Math.abs(delta), 0)}m {delta > 0 ? 'above' : 'below'} benchmark
+          {money(Math.abs(delta), 0)}m {delta > 0 ? 'more' : 'less'} than estimated
         </div>
-        <LineItem label="Benchmark" value={money(month.benchmark, 0) + 'm'} />
+        <LineItem label="Estimated cost" value={money(month.benchmark, 0) + 'm'} />
         <LineItem
           label="Difference"
           value={(delta > 0 ? '+' : '') + ((100 * delta) / month.benchmark).toFixed(1) + '%'}
@@ -204,8 +238,8 @@ function BalanceSummary() {
       </div>
       <div className="division">
         <p className="note">
-          Balancing keeps supply and demand matched within grid limits. Outages and limited transfer
-          capacity can push costs above the benchmark.
+          The grid operator, NESO, estimates a typical cost using wind power and wholesale prices.
+          Faults or busy power lines can push the actual cost higher.
         </p>
         <a className="more" target="_blank" rel="noreferrer" href={benchmarkSource}>
           Read the October report
@@ -224,19 +258,19 @@ export function MonthlyChart() {
     <div className="monthly">
       <div className="monthly-top">
         <Kicker>GB · April – October 2026</Kicker>
-        <h2>Balancing costs against benchmark</h2>
+        <h2>What it cost to balance the grid</h2>
         <div className="legend">
           <span>
             <i />
-            Above
+            Over estimate
           </span>
           <span>
             <i />
-            Below
+            Under estimate
           </span>
           <span>
             <i />
-            Benchmark
+            Estimate
           </span>
         </div>
       </div>
@@ -252,7 +286,14 @@ export function MonthlyChart() {
               type="button"
               className="month"
               title={
-                m.name + ' ' + benchmarkYear + ', £' + m.actual + 'm, benchmark £' + m.benchmark + 'm'
+                m.name +
+                ' ' +
+                benchmarkYear +
+                ', £' +
+                m.actual +
+                'm spent, £' +
+                m.benchmark +
+                'm estimated'
               }
               aria-pressed={i === idx}
               onClick={() => v.setMonth(i)}
@@ -267,39 +308,47 @@ export function MonthlyChart() {
               <span className="actual-value">{m.actual}</span>
               <i />
               <span className="month-name">{m.name.slice(0, 3)}</span>
-              <span className="sr">, £ million, benchmark £{m.benchmark} million</span>
+              <span className="sr">, £ million spent, estimated cost £{m.benchmark} million</span>
             </button>
           ))}
         </div>
       </div>
-      <div className="monthly-hint">Select a month to inspect the difference · £ million</div>
+      <div className="monthly-hint">Select a month to compare costs · £ million</div>
     </div>
   )
 }
 
+const serviceNames: Record<(typeof costLabels)[number], string> = {
+  'Energy imbalance': 'Matching supply to use',
+  'Frequency control': 'Steady grid frequency',
+  'Positive reserve': 'Standby to raise supply',
+  Constraints: 'Managing grid limits',
+  'Negative reserve': 'Standby to cut supply',
+  Other: 'Other services',
+}
 export function DailyCosts() {
   const v = useVoltz()
-  const days = v.feeds.balancing?.data
-  const day = days?.find((d) => d.date === v.costDate) ?? days?.at(-1)
+  const day = v.balance
 
   return (
     <section className="daily">
-      <PanelHeading>Daily breakdown</PanelHeading>
+      <PanelHeading>Daily balancing costs</PanelHeading>
       {day ? (
         <>
           <p className="note">{longDay(day.date)}</p>
           <div className="detail-measure" title={money(day.costGbp)}>
-            {largeMoney(day.costGbp)}
+            {money(day.costGbp, 0)}
           </div>
           <p className="note">
-            Six published cost categories. The monthly report includes further adjustments.
+            Six services for this day. Negative amounts reduce the total. The monthly report includes
+            other adjustments.
           </p>
           <div className="division">
-            <Kicker>Cost categories</Kicker>
+            <Kicker>What the grid needed</Kicker>
             {costLabels.map((label, i) => (
               <LineItem
                 key={label}
-                label={label}
+                label={serviceNames[label]}
                 value={day.components?.[i] !== undefined ? largeMoney(day.components[i]) : '—'}
                 colour={day.components?.[i] < 0 ? 'var(--in)' : undefined}
               />
@@ -310,13 +359,13 @@ export function DailyCosts() {
                 v.resetMap()
               }}
             >
-              Show network constraints
+              See costs of grid limits
             </More>
           </div>
           <More onClick={() => v.open('balances')}>How the figures fit together</More>
         </>
       ) : (
-        <p className="note">Waiting for complete settlement days.</p>
+        <p className="note">Waiting for a full day of costs.</p>
       )}
     </section>
   )
@@ -342,8 +391,8 @@ export function DailyTimeline() {
     <section className="timeline daily-strip" aria-label="Reported days">
       <div className="time-lead">
         <div>
-          <Kicker>{network ? 'GB constraints' : 'Daily subtotal'}</Kicker>
-          <b>{days.length} complete days</b>
+          <Kicker>{network ? 'Grid limits' : 'Balancing costs'}</Kicker>
+          <b>Choose a day</b>
         </div>
       </div>
       <div className="daily-bars">
@@ -401,7 +450,7 @@ function NetworkSummary() {
   if (!day)
     return (
       <section className="main-stat">
-        <Kicker>Network constraints</Kicker>
+        <Kicker>Cost of grid limits</Kicker>
         <p className="note">Waiting for the national breakdown.</p>
       </section>
     )
@@ -410,25 +459,26 @@ function NetworkSummary() {
       <div className="main-stat">
         <Kicker>GB · {longDay(day.date)}</Kicker>
         <Hero
-          label="Constraint costs"
-          value={largeMoney(day.costGbp)}
-          unit=""
+          label="Cost of grid limits"
+          guide="balances"
+          value={Math.abs(day.costGbp) >= 1e6 ? money(day.costGbp / 1e6) : money(day.costGbp, 0)}
+          unit={Math.abs(day.costGbp) >= 1e6 ? 'million' : ''}
           compact
           colour="var(--out)"
         />
-        <p className="note">
-          Spending to keep electricity within the limits of the transmission network.
+        <p className="reading-context">
+          What the grid operator spent that day to prevent overloads and keep Britain’s grid stable.
         </p>
       </div>
       <div className="division network-breakdown">
-        <PanelHeading>Why it was spent</PanelHeading>
-        <LineItem label="Thermal limits" value={largeMoney(day.thermal)} />
-        <LineItem label="Voltage control" value={largeMoney(day.voltage)} />
-        <LineItem label="System inertia" value={largeMoney(day.inertia)} />
-        <LineItem label="Limiting largest loss" value={largeMoney(day.largestLoss)} />
+        <PanelHeading>What it paid for</PanelHeading>
+        <LineItem label="Preventing line overloads" value={largeMoney(day.thermal)} />
+        <LineItem label="Keeping voltage steady" value={largeMoney(day.voltage)} />
+        <LineItem label="Slowing frequency changes" value={largeMoney(day.inertia)} />
+        <LineItem label="Limiting sudden power loss" value={largeMoney(day.largestLoss)} />
         <p className="note">
-          These categories overlap with balancing costs. NESO publishes them separately and can revise
-          each series.
+          Balancing costs already include some of this spending. Adding both totals would count it
+          twice.
         </p>
         <More onClick={() => v.open('balances')}>What these measures mean</More>
       </div>
@@ -458,7 +508,7 @@ export function NetworkDetails() {
         <div className="detail-measure" style={{ color: 'var(--out)' }}>
           {choice.amount === undefined ? '—' : largeMoney(choice.amount)}
         </div>
-        <p className="note">Cost to manage this thermal boundary.</p>
+        <p className="note">Cost of keeping power lines within their limits here.</p>
         {high && (
           <div className="division">
             <Kicker>Recent daily costs</Kicker>
@@ -477,20 +527,19 @@ export function NetworkDetails() {
             )}
           </div>
         )}
-        <More onClick={() => v.setBoundary(undefined)}>All six boundaries</More>
+        <More onClick={() => v.setBoundary(undefined)}>All six areas</More>
       </section>
     )
   }
   return (
     <section className="boundary-list">
-      <PanelHeading>Thermal boundaries</PanelHeading>
-      <p className="note">Daily costs · {day ? gbDay(day.date) : 'Unavailable'}</p>
+      <PanelHeading>Power line limits</PanelHeading>
+      <p className="note">Cost to avoid overloads · {day ? gbDay(day.date) : 'Unavailable'}</p>
       <div className="boundary-rows">
         {data.map((b) => (
           <button key={b.id} onClick={() => v.setBoundary(b.id)}>
             <LineItem
               label={b.label}
-              note={b.id}
               value={b.amount === undefined ? '—' : largeMoney(b.amount)}
               colour={b.amount ? 'var(--out)' : undefined}
             />
@@ -498,8 +547,8 @@ export function NetworkDetails() {
         ))}
       </div>
       <p className="note">
-        NESO reports these six boundaries separately. They cover only part of the total cost of managing
-        the flow of power.
+        The map shows six places where power lines can get too busy. These costs cover only part of
+        Britain’s grid.
       </p>
     </section>
   )

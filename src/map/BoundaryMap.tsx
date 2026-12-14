@@ -13,7 +13,8 @@ export function BoundaryMap({ view }: { view: View }) {
   const points = boundaries.map((b) => {
     const route = b.path.map((p) => view.xy(p))
     const [x, y] = route[b.side === 'left' ? 0 : route.length - 1]
-    const tx = b.side === 'left' ? view.width * 0.135 : view.width * 0.865
+    const inset = Math.max(54, view.width * 0.135)
+    const tx = b.side === 'left' ? inset : view.width - inset
     const ty = view.height * b.row
     const price = rows.find((r) => r.boundary === b.id)?.costGbp
     const color =
@@ -71,19 +72,21 @@ export function BoundaryMap({ view }: { view: View }) {
               className={'chart-label boundary-label' + (b.active ? ' pinned' : '')}
               style={{ left: b.tx, top: b.ty, ...css({ '--accent': b.color }) }}
               aria-pressed={v.boundary === b.id}
-              title={b.label + ' · ' + (b.price === undefined ? 'No data' : money(b.price))}
+              title={
+                b.label + ' (' + b.id + ') · ' + (b.price === undefined ? 'No data' : money(b.price))
+              }
               onPointerEnter={() => setHover(b.id)}
               onPointerLeave={() => setHover(undefined)}
               onClick={() => choose(b.id)}
             >
-              <span>{b.id}</span>
+              <span>{b.label}</span>
               <b>{b.price === undefined ? '—' : largeMoney(b.price)}</b>
             </button>
           ))}
       <span className="boundary-caption">
-        Thermal boundaries
+        Power line limits
         <br />
-        {v.network ? gbDay(v.network.date) : 'No data'} · schematic
+        {v.network ? gbDay(v.network.date) : 'No data'} · approximate
       </span>
     </>
   )

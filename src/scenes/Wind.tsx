@@ -35,9 +35,11 @@ export function WindSummary() {
 function WindForecast() {
   const v = useVoltz()
   const fc = v.market?.windForecast ?? []
-  const next = fc.filter((p) => Date.parse(p.time) > v.current)
+  const next = fc.filter(
+    (p) => Date.parse(p.time) > v.current && Date.parse(p.time) <= v.current + 24 * HOUR,
+  )
   const peak = next.toSorted((a, b) => b.value - a.value)[0]
-  const at = v.forecast ? findAt(fc, v.target, HOUR) : undefined
+  const at = v.windAtTarget
   const wind = v.forecast ? at?.value : v.frame.fuels.WIND
   const then = findAt(v.history, v.time - CYCLE, CYCLE)
   const cut = v.reductionsData.events.at(-1)
@@ -45,7 +47,8 @@ function WindForecast() {
     <>
       <div className="main-stat">
         <Hero
-          label={v.forecast ? 'Wind forecast' : 'Metered wind'}
+          label={v.forecast ? 'Wind forecast' : 'Wind power in GB'}
+          guide="power"
           value={wind !== undefined ? gw(wind) : '—'}
           unit="GW"
           colour="var(--in)"
@@ -58,14 +61,18 @@ function WindForecast() {
             <TickChange delta={then ? v.frame.fuels.WIND - then.fuels.WIND : undefined} />
           )}
         </Hero>
-        <p className="note">GB wind farms visible to NESO meters.</p>
+        <p className="reading-context">
+          {v.forecast
+            ? 'Power expected from the GB wind farms the grid operator monitors.'
+            : 'Power from monitored wind farms. The map shows wind speed.'}
+        </p>
       </div>
       <section className="wind-peak">
         <PanelHeading>Next 24 hours</PanelHeading>
         {peak ? (
           <>
             <LineItem
-              label="Forecast peak"
+              label="Expected peak output"
               note={atTime(peak.time)}
               value={unitPower(peak.value)}
               colour="var(--sea)"
@@ -82,11 +89,11 @@ function WindForecast() {
         )}
       </section>
       <section className="division">
-        <PanelHeading>Wind turned down</PanelHeading>
+        <PanelHeading>Wind output reduced</PanelHeading>
         {cut ? (
           <>
             <LineItem
-              label="Last reported cut"
+              label="Latest cut · 30 min average"
               note={atTime(cut.time)}
               value={unitPower(cut.totalMw)}
               colour="var(--out)"
@@ -111,8 +118,10 @@ export function WindSites() {
   )
   return (
     <section className="wind-sites">
-      <PanelHeading>Wind at 120 m</PanelHeading>
-      <p className="note">Hourly model · {v.weather ? atTime(v.weather.time) : 'unavailable'}</p>
+      <PanelHeading>Wind at turbine height</PanelHeading>
+      <p className="note">
+        Estimated speed at 120 m · {v.weather ? atTime(v.weather.time) : 'unavailable'}
+      </p>
       <div className="wind-list">
         {weatherSites.map((place, i) => {
           const w = v.weather?.sites[i]
@@ -162,14 +171,16 @@ export function WindSites() {
               <button
                 key={f.time}
                 onClick={() => v.seek(Date.parse(f.time))}
-                title={'Wind at ' + atTime(f.time)}
+                title={'Wind from ' + clockDirection(f.sites[v.windSite][1]) + ' at ' + atTime(f.time)}
               >
                 <span>{gbTime(f.time)}</span>
                 <ArrowUp
                   size={15}
                   style={{ transform: 'rotate(' + (f.sites[v.windSite][1] + 180) + 'deg)' }}
                 />
-                <b>{num(f.sites[v.windSite][0])}</b>
+                <b>
+                  {num(f.sites[v.windSite][0])} <small>mph</small>
+                </b>
               </button>
             ))}
         </div>

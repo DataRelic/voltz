@@ -38,27 +38,38 @@ export function GenerationSummary() {
   return (
     <>
       <div className="main-stat">
-        <Kicker>Great Britain</Kicker>
-        <Hero label="Metered output" value={gw(total)} unit="GW" colour="var(--in)">
+        <Kicker>Great Britain · 5 min average</Kicker>
+        <Hero label="Power generated" value={gw(total)} unit="GW" colour="var(--in)" guide="power">
           <TickChange delta={then ? total - output(then) : undefined} />
         </Hero>
-        <p className="note">Excludes most local generation.</p>
+        <p className="reading-context">
+          Power from stations on the main grid. This leaves out most rooftop solar and smaller
+          generators.
+        </p>
       </div>
       <FuelMix small />
       <div className="division">
         <LineItem
           label={
             <>
-              <Sun size={15} color="var(--solar)" /> Solar estimate
+              <Sun size={15} color="var(--solar)" /> Solar estimate for GB
             </>
           }
           note={pv ? gbTime(pv.time) : 'Unavailable'}
           value={pv ? unitPower(pv.value) : '—'}
         />
-        {v.frame.fuels.PS < 0 && <LineItem label="Pumping load" value={unitPower(v.frame.fuels.PS)} />}
+        {v.frame.fuels.PS < 0 && (
+          <LineItem label="Used to pump water uphill" value={unitPower(v.frame.fuels.PS)} />
+        )}
         {transfer && (
           <LineItem
-            label="Scottish transfer"
+            label={
+              transfer.scottishTransfer > 0
+                ? 'From Scotland'
+                : transfer.scottishTransfer < 0
+                  ? 'Into Scotland'
+                  : 'Across the Scottish border'
+            }
             note={atTime(transfer.time)}
             value={
               <>
@@ -168,7 +179,7 @@ export function StationFinder() {
               setLimit(40)
             }}
           />
-          Only sites with output plans
+          Show planned power only
         </label>
       )}
       {!v.stations.length ? (
@@ -177,7 +188,9 @@ export function StationFinder() {
         <>
           <div className="caption result-count">
             <span>{num(v.filtered.length)} sites</span>
-            <span>{v.withPlan ? 'Plan · ' + (v.plan ? gbTime(v.plan.time) : '—') : 'Capacity'}</span>
+            <span>
+              {v.withPlan ? 'Plan · ' + (v.plan ? gbTime(v.plan.time) : '—') : 'Maximum output'}
+            </span>
           </div>
           <div className="station-list scroll-area" key={v.query + v.country + v.fuel + v.withPlan}>
             {!v.filtered.length && (
@@ -219,7 +232,7 @@ export function StationFinder() {
         </>
       )}
       <button className="subtle-link" onClick={() => v.open('sources')}>
-        Atlas coverage &amp; data sources <ChevronRight size={13} />
+        Which stations are included? <ChevronRight size={13} />
       </button>
     </section>
   )
@@ -251,7 +264,7 @@ function SiteDetail({ site }: { site: Station }) {
         {name} · {site.country}
       </p>
       <div className="division">
-        <Kicker>Installed capacity</Kicker>
+        <Kicker>Rated maximum output</Kicker>
         <div style={{ color }} className="detail-measure">
           {site.capacity.toLocaleString('en-GB', { maximumFractionDigits: 2 })}
           <small>MW</small>
@@ -266,23 +279,24 @@ function SiteDetail({ site }: { site: Station }) {
         {scheduled !== undefined && v.plan ? (
           <>
             <LineItem
-              label={scheduled < 0 ? 'Planned draw' : 'Planned output'}
+              label={scheduled < 0 ? 'Planned power use' : 'Planned output'}
               note={atTime(v.plan.time) + ' · 30 min average'}
               value={unitPower(scheduled)}
               colour="var(--in)"
             />
             {recent.length > 2 && <Trace values={recent.map((r) => r.mw[site.id])} />}
             <p className="note">
-              The generator’s plan at gate closure. Instructions can change before delivery.
+              This is the station’s plan for that half hour. Actual output can change if the grid
+              operator asks it to adjust.
             </p>
-            <p className="code">{units[site.id]?.join(' · ')}</p>
+            <p className="code">Unit IDs · {units[site.id]?.join(' · ')}</p>
           </>
         ) : (
           <p className="note">
             {units[site.id]
               ? 'No plan available for this period.'
-              : 'This site has no linked half-hourly plan.'}{' '}
-            Station capacity shows the rated maximum.
+              : 'We don’t have output plans for this station.'}{' '}
+            The number above shows how much power the station was designed to produce.
           </p>
         )}
         {cut && reduction && (
@@ -294,7 +308,7 @@ function SiteDetail({ site }: { site: Station }) {
               v.setFarmCode(reduction.code)
             }}
           >
-            <LineItem label="Wind reduction" note={atTime(cut.time)} value={unitPower(reduction.mw)} />
+            <LineItem label="Wind power cut" note={atTime(cut.time)} value={unitPower(reduction.mw)} />
           </button>
         )}
       </div>

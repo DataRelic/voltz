@@ -1,12 +1,14 @@
 import { useId, type CSSProperties, type ReactNode } from 'react'
-import { ArrowDownLeft, ArrowUpRight, ChevronRight, X, type LucideIcon } from 'lucide-react'
-import { useVoltz } from '../session.tsx'
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, CircleHelp, X, type LucideIcon } from 'lucide-react'
+import { useVoltz, type Dialog } from '../session.tsx'
 import { gbTime, num } from '../format.ts'
 import type { TimedValue } from '../../shared/grid.ts'
 
 export const css = (v: Record<string, string | number>) => v as CSSProperties
 export const flowColour = (mw: number) => (mw > 0 ? 'var(--in)' : mw < 0 ? 'var(--out)' : 'var(--soft)')
 export const flowDirection = (mw: number) => (mw > 0 ? 'Into GB' : mw < 0 ? 'Out of GB' : 'No net flow')
+export const flowBalance = (mw: number) =>
+  mw > 0 ? 'More into GB' : mw < 0 ? 'More out of GB' : 'In and out equal'
 export function FlowIcon({ value, size = 16 }: { value: number; size?: number }) {
   return value > 0 ? (
     <ArrowDownLeft strokeWidth={2.2} size={size} />
@@ -22,6 +24,7 @@ export function Hero({
   value,
   unit,
   colour,
+  guide,
   children,
   compact = false,
 }: {
@@ -29,12 +32,25 @@ export function Hero({
   value: string
   unit: string
   colour?: string
+  guide: Extract<Dialog, 'power' | 'bills' | 'trade' | 'balances' | 'cuts'>
   children?: ReactNode
   compact?: boolean
 }) {
+  const v = useVoltz()
   return (
     <section className={'hero' + (compact ? ' compact' : '')} style={{ color: colour }}>
-      <h1>{label}</h1>
+      <div className="hero-heading">
+        <h1>{label}</h1>
+        <button
+          className="figure-help"
+          title="What does this figure mean?"
+          aria-label="What does this figure mean?"
+          aria-haspopup="dialog"
+          onClick={() => v.open(guide)}
+        >
+          <CircleHelp size={16} aria-hidden="true" />
+        </button>
+      </div>
       <div className="hero-value">
         {value}
         <small>{unit}</small>

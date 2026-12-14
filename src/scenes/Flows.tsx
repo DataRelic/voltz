@@ -1,6 +1,6 @@
 import { Activity, ChartNoAxesCombined, CircleGauge, ExternalLink, PlugZap } from 'lucide-react'
 import { useVoltz } from '../session.tsx'
-import { euros, gbTime, gw, money, num, unitPower } from '../format.ts'
+import { euros, gbTime, gw, unitPence, num, unitPower } from '../format.ts'
 import {
   exchange,
   findAt,
@@ -32,7 +32,7 @@ export function FlowSummary() {
   const diff = lastChange(v.history)?.difference
   const reversed = diff !== undefined && net * (net - diff) < 0
   const portion = incoming + outgoing === 0 ? 0 : (100 * incoming) / (incoming + outgoing)
-  const direction = net > 0 ? 'Net imports' : net < 0 ? 'Net exports' : 'Balanced trade'
+  const direction = net > 0 ? 'Britain imported' : net < 0 ? 'Britain exported' : 'Equal in and out'
   const motion = diff === undefined || diff === 0 ? 0 : diff * Math.sign(net)
   const until = v.live ? v.clock : v.time
   const recent = (series: TimedValue[] | undefined, window = 24 * HOUR) =>
@@ -43,19 +43,27 @@ export function FlowSummary() {
   const demand = recent(v.market?.demand),
     price = recent(v.market?.price),
     freq = recent(v.market?.frequency, 12 * MINUTE)
-  const demandValue = findAt(demand, until, 2 * HOUR),
-    priceValue = findAt(price, until, 2 * HOUR),
+  const demandValue = findAt(demand, until, v.live ? 2 * HOUR : HOUR / 2),
+    priceValue = findAt(price, until, v.live ? 2 * HOUR : HOUR / 2),
     frequency = findAt(freq, until, 5 * MINUTE)
   return (
     <>
       <div className="main-stat">
-        <Kicker>Great Britain</Kicker>
+        <Kicker>5 min average</Kicker>
         <Hero
           label={direction}
           value={Math.abs(net) < 100 ? num(Math.abs(net)) : gw(net)}
           unit={Math.abs(net) < 100 ? 'MW' : 'GW'}
           colour={flowColour(net)}
+          guide="power"
         >
+          <p className="flow-comparison">
+            {net > 0
+              ? 'more than it exported'
+              : net < 0
+                ? 'more than it imported'
+                : 'difference across all cables'}
+          </p>
           <div className="tick-change">
             {reversed ? (
               'Direction reversed in 5 min'
@@ -92,12 +100,12 @@ export function FlowSummary() {
           <i style={{ width: portion + '%' }} />
           {outgoing > 0 && <b />}
         </div>
-        <More onClick={() => v.open('cables')}>All 10 interconnectors</More>
+        <More onClick={() => v.open('cables')}>See all 10 power cables</More>
       </div>
       <section className="readings">
-        <PanelHeading>Grid readings</PanelHeading>
+        <PanelHeading>Britain’s grid</PanelHeading>
         <Reading
-          label="Demand"
+          label="GB demand"
           icon={PlugZap}
           series={demandValue ? demand : []}
           value={demandValue ? gw(demandValue.value) : '—'}
@@ -107,14 +115,14 @@ export function FlowSummary() {
           info="National demand, forecasts and regional differences"
         />
         <Reading
-          label="Wholesale"
+          label="Trade price"
           icon={ChartNoAxesCombined}
           series={priceValue ? price : []}
-          value={priceValue ? money(priceValue.value) : '—'}
-          unit="/MWh"
+          value={priceValue ? unitPence(priceValue.value) : '—'}
+          unit="/kWh"
           colour="#c4a4ff"
           onClick={() => v.select('Costs')}
-          info="APX short-term market index"
+          info="Short-term electricity trading price before delivery and supplier costs"
         />
         <Reading
           label="Frequency"
@@ -123,7 +131,7 @@ export function FlowSummary() {
           value={frequency ? frequency.value.toFixed(3) : '—'}
           unit="Hz"
           colour="#61e2d6"
-          info="Elexon provides a recent trace at 15-second resolution"
+          info="The grid aims for 50 cycles per second (50 Hz). Readings arrive every 15 seconds."
         />
       </section>
     </>
@@ -146,7 +154,7 @@ export function LinkDetail({ country: n }: { country: Neighbour }) {
         <small>MW</small>
       </div>
       <p className="note">
-        {mw === 0 ? 'Net flow is zero' : mw > 0 ? 'Net imports to GB' : 'Net exports from GB'} ·{' '}
+        {mw === 0 ? 'No overall flow' : mw > 0 ? 'Into Great Britain' : 'Out of Great Britain'} ·{' '}
         {gbTime(v.time)}
       </p>
       <div className="connection-list">
@@ -174,7 +182,7 @@ export function LinkDetail({ country: n }: { country: Neighbour }) {
               </div>
               <div className="caption">
                 <span>{c.ports}</span>
-                <span>{unitPower(c.capacity)}</span>
+                <span>Max {unitPower(c.capacity)}</span>
               </div>
             </div>
           )
@@ -191,7 +199,7 @@ export function LinkDetail({ country: n }: { country: Neighbour }) {
       </div>
       {n.zone ? (
         <LineItem
-          label="Day-ahead"
+          label="Price set a day ahead"
           note={n.zoneName + (dayAhead ? ' · ' + gbTime(dayAhead.time) : '')}
           value={dayAhead ? euros(dayAhead.value) + '/MWh' : '—'}
         />
@@ -217,10 +225,10 @@ export function FlowRight() {
         <button
           className="carbon"
           onClick={() => v.open('regions')}
-          title="Compare regional carbon intensity"
+          title="Compare emissions per unit of electricity across Britain"
         >
           <CircleGauge size={17} />
-          Carbon intensity{' '}
+          CO₂ per unit{' '}
           <strong>
             {v.regional.nations.GB.intensity} <small>gCO₂/kWh</small>
           </strong>

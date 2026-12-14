@@ -11,10 +11,10 @@ export function ImportValue() {
     : '—'
   const ending = hour ? atTime(hour.end) + ' ' + zone(hour.end) : ''
   const title = hour
-    ? 'Estimated imports at GB index prices for the hour ending ' +
+    ? 'Estimated value of electricity imported into Britain at GB wholesale prices for the hour ending ' +
       ending +
       '. Why is electricity so expensive?'
-    : 'Waiting for a fully priced hour. Why is electricity so expensive?'
+    : 'Waiting for a full hour of import readings and prices. Why is electricity so expensive?'
   return (
     <button
       type="button"

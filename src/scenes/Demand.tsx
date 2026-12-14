@@ -1,8 +1,6 @@
 import { ChevronDown, MoveDown, MoveUp } from 'lucide-react'
 import { areas, regionCodes, type Area, type Consumption } from '../../shared/context.ts'
 import { names } from '../../shared/bills.ts'
-import { findAt } from '../../shared/power.ts'
-import { HOUR } from '../../shared/snapshot.ts'
 import { useVoltz } from '../session.tsx'
 import { atTime, gbTime, gw, unitPower } from '../format.ts'
 import { css, Hero, Kicker, LineItem, More, PanelHeading, Trace } from '../components/Atoms.tsx'
@@ -36,8 +34,8 @@ export function carbonColour(intensity: number) {
 }
 export function DemandSummary() {
   const v = useVoltz()
-  const demand = findAt(v.market?.demand, v.time, 2 * HOUR)
-  const forecast = (v.market?.demandForecast ?? []).filter((f) => Date.parse(f.time) > v.current)
+  const demand = v.demand
+  const forecast = v.demandForecast
   const peak = forecast.toSorted((a, b) => b.value - a.value)[0]
   const transfer = v.feeds.transfers?.data.at(-1)
   const mw = transfer?.scottishTransfer
@@ -46,23 +44,26 @@ export function DemandSummary() {
       <div className="main-stat">
         <Kicker>Great Britain</Kicker>
         <Hero
-          label="National demand"
+          label="Grid demand"
           value={demand ? gw(demand.value) : '—'}
           unit="GW"
           colour="var(--sea)"
+          guide="power"
         >
           <div className="tick-change">
             {demand ? atTime(demand.time) + ' · 30 min average' : 'No recent reading'}
           </div>
         </Hero>
-        <p className="note">Demand on the grid after local generation.</p>
+        <p className="reading-context">
+          Power needed from the grid after homes and businesses use local generation.
+        </p>
       </div>
       <div className="wind-peak">
         <PanelHeading>Next 24 hours</PanelHeading>
         {peak ? (
           <>
             <LineItem
-              label="Forecast peak"
+              label="Highest demand expected"
               note={atTime(peak.time)}
               value={unitPower(peak.value)}
               colour="var(--sea)"
@@ -78,7 +79,7 @@ export function DemandSummary() {
         )}
       </div>
       <section className="division transfer">
-        <PanelHeading>Scottish transfer</PanelHeading>
+        <PanelHeading>Scottish border flows</PanelHeading>
         {transfer && mw !== undefined ? (
           <>
             <div className="detail-measure" style={{ color: 'var(--in)' }}>
@@ -92,7 +93,7 @@ export function DemandSummary() {
                   ? 'England & Wales to Scotland'
                   : 'No net transfer'}
               <br />
-              {atTime(transfer.time)} · daily release
+              {atTime(transfer.time)} · updated daily
             </p>
           </>
         ) : (
@@ -115,7 +116,7 @@ export function DemandMix() {
     .sort((a, b) => b[1] - a[1])
   return (
     <section className="demand-mix">
-      <PanelHeading>Consumption mix</PanelHeading>
+      <PanelHeading>Power used by area</PanelHeading>
       <div className="filter-grid area-select">
         <label>
           <select
@@ -148,7 +149,10 @@ export function DemandMix() {
             {data.intensity}
             <small>gCO₂/kWh</small>
           </div>
-          <p className="note">Carbon intensity · {v.regional && atTime(v.regional.time)}</p>
+          <p className="reading-context">
+            Estimated CO₂ released per unit of electricity used ·{' '}
+            {v.regional && atTime(v.regional.time)}
+          </p>
           <div className="consumption-list">
             {mix.map(([name, pct]) => (
               <div
@@ -165,7 +169,8 @@ export function DemandMix() {
             ))}
           </div>
           <p className="note">
-            NESO estimates the mix people use, including electricity brought in from other areas.
+            Each share shows where this area’s electricity came from, including power brought in from
+            elsewhere.
           </p>
         </>
       ) : (

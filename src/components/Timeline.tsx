@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Pause, Play, Radio } from 'lucide-react'
 import { exchange, findAt, output } from '../../shared/power.ts'
 import { CYCLE, HOUR } from '../../shared/snapshot.ts'
-import { clamp, gbDay, gbTime, gw, money, zone } from '../format.ts'
+import { clamp, gbDay, gbTime, gw, unitPence, zone } from '../format.ts'
 import { useVoltz, type Control } from '../session.tsx'
 import { css, Kicker } from './Atoms.tsx'
 import { BillControls } from '../scenes/Bills.tsx'
@@ -68,16 +68,18 @@ function chartData({ scene, frames, market, first, current }: Control) {
   const accent = costs ? 'var(--violet)' : demand ? 'var(--sea)' : 'var(--in)'
   const low = net ? 'var(--out)' : accent
   const valueText = (n: number) =>
-    costs ? money(n) + '/MWh' : gw(n) + ' GW' + (net ? (n > 0 ? ' in' : n < 0 ? ' out' : ' net') : '')
+    costs
+      ? unitPence(n) + '/kWh'
+      : gw(n) + ' GW' + (net ? (n > 0 ? ' in' : n < 0 ? ' out' : ' net') : '')
   const label = net
-    ? 'Net flow'
+    ? 'In vs out'
     : wind
       ? 'Wind output'
       : costs
         ? 'GB wholesale'
         : demand
           ? 'GB demand'
-          : 'GB output'
+          : 'GB generation'
   return {
     x,
     y,
@@ -129,7 +131,10 @@ function Scrubber() {
     costs,
     gap,
   } = chart
-  const selected = clamp(v.target, first, end)
+  // Half-hour series often arrive after the grid clock. Put the live cursor
+  // on the reading itself, leaving later, unpublished intervals empty.
+  const report = costs ? v.price : v.scene === 'Demand' ? v.demand : undefined
+  const selected = clamp(v.live && report ? Date.parse(report.time) : v.target, first, end)
   const position = (t: number) => x(t) / 10 + '%'
   const width = Math.max(1, Math.round(domain / CYCLE))
   const t = hover === undefined ? selected : clamp(hover, first, end)
@@ -309,7 +314,7 @@ function Scrubber() {
         <button
           aria-label="Next five minutes"
           title="Next five minutes"
-          disabled={selected >= end}
+          disabled={selected >= end || (v.live && !!report)}
           onClick={() => seek(next)}
         >
           <ChevronRight />

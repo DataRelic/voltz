@@ -13,7 +13,7 @@ import { billBreakdown, bottleneckCost, latestWindHour, references } from '../..
 import { names, quarters, regions } from '../../shared/bills.ts'
 import { topics, useVoltz, type Topic } from '../session.tsx'
 import { atTime, gbDay, longDay, money, num, timeWindow, unitPower, zone } from '../format.ts'
-import { css, Kicker, More, Tabs } from './Atoms.tsx'
+import { css, flowBalance, Kicker, More, Tabs } from './Atoms.tsx'
 import { Outside } from './Sources.tsx'
 import { BidAmounts } from './BidAmounts.tsx'
 
@@ -62,7 +62,7 @@ function ImportChapter() {
       {h ? (
         <div className="why-block">
           <Kicker>
-            {v.savedHour ? 'Saved hour' : 'Latest priced hour'} · {timeWindow(h.start, h.end)}
+            {v.savedHour ? 'Saved estimate' : 'Estimated value'} · {timeWindow(h.start, h.end)}
           </Kicker>
           <div className="trade-meter">
             <div>
@@ -100,25 +100,25 @@ function ImportChapter() {
             )}
           </p>
           <p>
-            These are estimates at the GB wholesale index. Different cables can carry power in opposite
-            directions at once. The readings don’t tell us what traders paid or how much the government
-            spent.
+            The figure beside the Voltz logo estimates what all the electricity coming into Britain was
+            worth at GB wholesale prices. It covers the latest full hour with prices, even during
+            replay. The readings don’t show what traders paid or how much the government spent.
           </p>
           {h.imports < 0 || h.exports < 0 ? (
             <p>
-              Negative index prices give some flows a negative value. The sign of a price does not
-              change the direction of power.
+              When wholesale prices fall below zero, the estimated value can be negative. The arrows
+              still show which way the electricity travelled.
             </p>
           ) : null}
           <details>
             <summary>Check the calculation by cable</summary>
             <p>
               For each of 12 five-minute readings, we divide MW by 12 to get MWh and multiply by the
-              matching APX index in £/MWh. We total each direction separately before rounding. The
-              banner always follows the latest complete priced hour, even during replay.
+              matching GB wholesale price (the APX index) in pounds per MWh. We total each direction
+              separately before rounding. A megawatt-hour (MWh) is 1,000 units on a household bill.
             </p>
             <table className="money-table">
-              <caption>Estimated value at the GB index</caption>
+              <caption>Estimated value at GB wholesale prices</caption>
               <thead>
                 <tr>
                   <th>Cable</th>
@@ -182,8 +182,9 @@ function GridChapter() {
     <>
       <h3>What did wind farms receive?</h3>
       <p>
-        Some wind farms need compensation to turn down. Others pay to buy back power they had already
-        sold. The agreed bid price decides which way the money goes.
+        When the grid operator asks wind farms to produce less, some receive compensation. Others pay to
+        buy back power they had already sold. The price each farm agreed decides which way the money
+        goes.
       </p>
       {hour ? (
         <div className="why-block wind-evidence">
@@ -194,7 +195,7 @@ function GridChapter() {
             {hour.trade && (
               <>
                 In that same hour, GB imported <b>{num(hour.trade.imported)} MWh</b> worth about{' '}
-                <b>{money(hour.trade.imports, 0)}</b> at the GB index and exported{' '}
+                <b>{money(hour.trade.imports, 0)}</b> at GB wholesale prices and exported{' '}
                 <b>{num(hour.trade.exported)} MWh</b>.{' '}
               </>
             )}
@@ -224,7 +225,7 @@ function GridChapter() {
       {day && cost ? (
         <div className="why-block thermal-evidence">
           <div className="why-heading">
-            <Kicker>GB · Thermal constraints</Kicker>
+            <Kicker>GB · Avoiding line overloads</Kicker>
             <label className="why-select">
               <select
                 aria-label="Constraint cost date"
@@ -245,9 +246,9 @@ function GridChapter() {
             <small>per hour</small>
           </div>
           <p>
-            NESO reported a net cost of <b>{money(day.thermal, 0)}</b> over {cost.hours} hours. This
-            daily average covers the cost of managing line limits across GB. The avoidable share is
-            unknown.
+            After repayments, the grid operator reported a cost of <b>{money(day.thermal, 0)}</b> over{' '}
+            {cost.hours} hours. This daily average covers the cost of managing line limits across GB.
+            The avoidable share is unknown.
           </p>
           <More
             onClick={() => {
@@ -287,9 +288,7 @@ function GridChapter() {
             </div>
             <div>
               <Zap size={17} />
-              <span>
-                {event.trade.net > 0 ? 'Net imports' : event.trade.net < 0 ? 'Net exports' : 'Net flow'}
-              </span>
+              <span>{flowBalance(event.trade.net)}</span>
               <strong>{unitPower(event.trade.net)}</strong>
             </div>
             <ChevronRight size={19} />
@@ -323,12 +322,13 @@ function BillChapter() {
     <>
       <h3>Where does the money go?</h3>
       <p>
-        When a gas plant is the last source needed to meet demand, its bid can set the wholesale price
-        even on a windy day. Suppliers buy ahead, so a cheap hour can take months to affect your tariff.
+        Suppliers buy electricity in advance, so a cheap hour can take months to affect your bill. Even
+        on a windy day, a gas plant can set the trading price if the grid needs its power to meet
+        demand.
       </p>
       <div className="why-block">
         <div className="why-heading">
-          <Kicker>Electricity · 2,500 kWh a year</Kicker>
+          <Kicker>One home · 2,500 kWh a year</Kicker>
           <label className="why-select">
             <select
               aria-label="Bill breakdown area"
@@ -337,13 +337,19 @@ function BillChapter() {
             >
               {['GB', ...regions].map((code) => (
                 <option key={code} value={code}>
-                  {names[code]}
+                  {code === 'GB' ? 'GB average rates' : names[code]}
                 </option>
               ))}
             </select>
             <ChevronDown size={14} />
           </label>
         </div>
+        <p>
+          Each figure is a full year’s electricity bill if that period’s prices stayed the same.
+          {v.usage !== 2500 && (
+            <> This example uses 2,500 kWh. Your calculator is set to {num(v.usage)} kWh.</>
+          )}
+        </p>
         <div className="bill-stacks">
           {quarters.map((q, j) => (
             <div key={q.start}>
@@ -366,10 +372,10 @@ function BillChapter() {
           ))}
         </div>
         <table className="money-table">
-          <caption>Ofgem Direct Debit cap · Single-rate electricity</caption>
+          <caption>Yearly costs included in Ofgem’s Direct Debit price cap</caption>
           <thead>
             <tr>
-              <th>Allowance</th>
+              <th>What you pay for</th>
               <th>Oct – Dec</th>
               <th>Jan – Mar</th>
               <th>Change</th>
@@ -394,19 +400,19 @@ function BillChapter() {
           </tbody>
         </table>
         <p className="why-verdict">
-          Wholesale power accounts for <b>{money(rows[0].difference, 0)}</b> of the{' '}
-          <b>{money(difference, 0)}</b> annualised increase at the same usage.
+          The same home would pay <b>{money(difference, 0)} more a year</b> at the new rates. The cost
+          of buying electricity accounts for <b>{money(rows[0].difference, 0)}</b> of that rise.
         </p>
         <p>
-          Ofgem’s single-rate Direct Debit cap, annualised at each quarter’s rates. Other allowances
-          cover supplier earnings, headroom and payment method adjustments. Rounding can affect totals.
+          These figures assume one price per unit all day. Other supplier costs include earnings, an
+          allowance for unexpected costs and adjustments for how you pay. Figures are rounded.
         </p>
       </div>
-      <h4>Why doesn’t local wind mean a lower tariff?</h4>
+      <h4>Why can bills stay high near a wind farm?</h4>
       <p>
-        Britain has one wholesale market. Ofgem allows for different network costs by area. At the same
-        usage, the network allowance for October to December is{' '}
-        {money(billBreakdown('_P').rows[1].before, 0)} in northern Scotland and{' '}
+        Britain has one wholesale market. The cost of getting power to homes varies by area. Using
+        October to December rates for a year, the example home would pay{' '}
+        {money(billBreakdown('_P').rows[1].before, 0)} for the grid in northern Scotland and{' '}
         {money(billBreakdown('_C').rows[1].before, 0)} in London.
       </p>
       <More
@@ -433,8 +439,8 @@ function DecisionChapter() {
     <>
       <h3>Who’s accountable for expensive power?</h3>
       <p>
-        The UK government sets policy. NESO plans and operates the system, Ofgem regulates investment
-        and the transmission owners build the lines.
+        The UK government sets policy. The grid operator, NESO, plans and runs the system. Ofgem
+        regulates investment and the companies that own the network build the lines.
       </p>
       <div className="why-block audit">
         <Kicker>National Audit Office · September 2026</Kicker>
@@ -459,18 +465,18 @@ function DecisionChapter() {
           </a>
         </li>
         <li>
-          <b>Use more power near the surplus.</b> NESO can reward flexible demand and storage on the
-          constrained side of a line. Charging a battery there can save a wind cut if the service costs
-          less than changing generation.{' '}
+          <b>Use spare wind power locally.</b> When the lines south are full, NESO could pay businesses
+          nearby to shift their electricity use or charge batteries. That can save money if it costs
+          less than paying a wind farm to turn down and buying replacement power.{' '}
           <a href={references.controls} target="_blank" rel="noreferrer">
             NESO’s options <ExternalLink size={12} />
           </a>
         </li>
         <li>
-          <b>Reflect local limits in trading.</b> The government kept one national wholesale market in
-          2025, citing investment certainty. Zonal prices could encourage demand near abundant
-          generation, but could also raise prices elsewhere. The current plan instead seeks to
-          coordinate grid investment, new connections and cable flows.{' '}
+          <b>Consider local wholesale prices.</b> In 2025 the government kept one national market to
+          give investors certainty. Lower prices near wind farms could encourage businesses to use spare
+          power there. Prices elsewhere could rise. The government’s plan focuses on coordinating new
+          power lines, connections and flows through cables.{' '}
           <a href={references.reform} target="_blank" rel="noreferrer">
             Read the plan <ExternalLink size={12} />
           </a>
@@ -485,7 +491,7 @@ function DecisionChapter() {
         <Outside href={references.choice}>National pricing decision</Outside>
         <Outside href={references.review}>Full audit report</Outside>
         <button className="text-button" onClick={() => v.select('Costs', 'Balancing')}>
-          Balancing benchmarks
+          Compare grid costs and estimates
         </button>
       </div>
     </>

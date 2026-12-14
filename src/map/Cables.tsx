@@ -157,7 +157,7 @@ export function CableMap({ view }: { view: View }) {
           no: !markets && view.width >= 480 ? [61, 18] : [3, -Math.max(3, 25 - 45 * scale)],
           dk: [5, -Math.max(5, 24 - 55 * scale)],
           be: [Math.max(0, 39 - 75 * scale), !markets && tiny ? 8 : 3],
-          fr: [3, !markets && view.width < 380 ? -15 : -5],
+          fr: [view.width < 380 && markets ? -21 : 3, view.width < 380 ? -15 : -5],
           ie: [-Math.max(0, 39 - 67 * scale), 0],
           ni: [-Math.max(0, 42 - 57 * scale), -6],
           nl: [Math.max(4, 43 - 66 * scale), !markets && tiny ? -8 : -4],
@@ -194,7 +194,20 @@ export function CableMap({ view }: { view: View }) {
           >
             <span className="country-name">{n.short}</span>
             {markets ? (
-              <span className="map-price">{n.zone ? (price ? euros(price.value) : '—') : 'SEM ↗'}</span>
+              <span className="map-price">
+                {n.zone ? (
+                  price ? (
+                    <>
+                      {euros(price.value)}
+                      <small>/MWh</small>
+                    </>
+                  ) : (
+                    '—'
+                  )
+                ) : (
+                  'Details ›'
+                )}
+              </span>
             ) : (
               <>
                 <span className="map-flow">
@@ -216,7 +229,7 @@ export function CableMap({ view }: { view: View }) {
             )}
             <span className="sr">
               {n.slug === 'ni' ? 'Northern Ireland, ' : ''}
-              {markets ? (price ? ' per MWh, ' : ', ') + flow : ''}
+              {markets ? ', ' + flow : ''}
             </span>
           </button>
         )

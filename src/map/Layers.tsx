@@ -162,7 +162,7 @@ export function StationLayer({
           >
             <b>{active.site.name}</b>
             <span style={{ color: fuelOptions[active.site.fuel].color }}>
-              {unitPower(active.site.capacity)} capacity
+              {unitPower(active.site.capacity)} maximum output
             </span>
           </div>
         </>
@@ -300,7 +300,7 @@ export function RegionLayer({ view }: { view: View }) {
               onPointerLeave={() => setHover(undefined)}
               onClick={() => v.setRegion(b.region)}
             >
-              <title>{b.name + ' · ' + money(b.total, 0)}</title>
+              <title>{b.name + ' · ' + money(b.total, 0) + ' per household per year'}</title>
             </path>
           ))}
         </g>
@@ -338,9 +338,26 @@ export function RegionLayer({ view }: { view: View }) {
             onClick={() => v.setRegion(b.region)}
           >
             <span>{b.short}</span>
-            <b>{money(b.total, 0)}</b>
+            <b>
+              {money(b.total, 0)}
+              <small>/yr</small>
+            </b>
           </button>
         ))}
+      {!labels && !label && (
+        <div className="bill-key">
+          <span>Yearly home bill</span>
+          <div className="bill-ranks" aria-hidden="true">
+            {rows.map((r, i) => (
+              <i key={r.region} style={{ background: heatColour(rows.length - 1 - i) }} />
+            ))}
+          </div>
+          <div>
+            <span>{money(rows.at(-1)!.total, 0)}</span>
+            <span>{money(rows[0].total, 0)}</span>
+          </div>
+        </div>
+      )}
       {!labels && label && (
         <div className="region-hover">
           <MapPin size={14} />
@@ -424,7 +441,10 @@ export function DemandLayer({ view }: { view: View }) {
             aria-pressed={v.area === n.name}
           >
             <span className="country-name">{n.name}</span>
-            <b>{n.data?.intensity ?? '—'}</b>
+            <b>
+              {n.data?.intensity ?? '—'}
+              {n.data && <small>g CO₂</small>}
+            </b>
           </button>
         ))}
       {info && label && (
@@ -434,7 +454,7 @@ export function DemandLayer({ view }: { view: View }) {
         </div>
       )}
       <div className="carbon-scale">
-        <span>gCO₂/kWh</span>
+        <span>CO₂ per unit (kWh)</span>
         <i />
         <div>
           <span>0</span>

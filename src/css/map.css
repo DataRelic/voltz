@@ -252,6 +252,9 @@
 .map-price {
   color: #ebe0ff;
 }
+.map-price small {
+  font-size: 0.75em;
+}
 .flow-direction {
   display: flex;
   gap: 3px;
@@ -509,6 +512,10 @@
   font-size: var(--font);
   font-weight: 500;
 }
+.region-label b small {
+  font-size: 0.75em;
+  margin-left: 2px;
+}
 .region-hover {
   z-index: 4;
   display: flex;
@@ -546,10 +553,18 @@
 .boundary-label {
   background: #071825db;
   border: 1px solid var(--rule);
-  padding: 6px 12px;
+  padding: 6px;
+  width: clamp(92px, 22%, 138px);
+  white-space: normal;
+  text-wrap: balance;
   gap: 3px;
 }
-.boundary-label span,
+.boundary-label span {
+  font-size: var(--small);
+  line-height: 1.2;
+  color: var(--plain);
+  font-weight: 500;
+}
 .boundary-caption {
   font: 500 var(--tiny)/1.45 var(--mono);
   letter-spacing: 0.055em;

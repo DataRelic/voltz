@@ -21,13 +21,13 @@ export function Outside({ href, children }: { href: string; children: ReactNode 
 const neso = 'https://www.neso.energy/data-portal/'
 const elexon = 'https://bmrs.elexon.co.uk/'
 const sources: [Key, string, string][] = [
-  ['grid', 'Elexon · Generation and links', elexon + 'generation-by-fuel-type'],
+  ['grid', 'Elexon · Generation and power cables', elexon + 'generation-by-fuel-type'],
   ['market', 'Elexon · Demand, market and frequency', elexon + 'api-documentation/endpoint'],
-  ['plans', 'Elexon · Final Physical Notifications', elexon + 'balancing-mechanism-market-view'],
+  ['plans', 'Elexon · Station output plans', elexon + 'balancing-mechanism-market-view'],
   ['solar', 'Sheffield Solar · PV_Live', 'https://www.solar.sheffield.ac.uk/api/'],
   ['regions', 'NESO · Carbon Intensity', 'https://carbonintensity.org.uk/'],
   ['wind', 'Open-Meteo · 120 m wind', 'https://open-meteo.com/en/docs'],
-  ['transfers', 'NESO · Demand and transfers', neso + 'daily-demand-update'],
+  ['transfers', 'NESO · Demand and border flows', neso + 'daily-demand-update'],
   ['curtailment', 'NESO · Wind reductions', neso + 'wind-bmu-boa-volumes'],
   ['windBids', 'Elexon · Wind bids and payments', references.bids],
   [
@@ -35,8 +35,8 @@ const sources: [Key, string, string][] = [
     'NESO · Daily balancing costs',
     neso + 'daily-balancing-costs-balancing-services-use-of-system',
   ],
-  ['network', 'NESO · GB constraint breakdown', neso + 'constraint-breakdown'],
-  ['constraints', 'NESO · Thermal constraints', neso + 'thermal-constraint-costs'],
+  ['network', 'NESO · Cost of grid limits', neso + 'constraint-breakdown'],
+  ['constraints', 'NESO · Power line limits', neso + 'thermal-constraint-costs'],
   ...euroZones.map((k): [Key, string, string] => [
     k,
     'Energy-Charts · ' + k,
@@ -51,12 +51,12 @@ export function Sources() {
     <>
       <Kicker>Great Britain · All times UK</Kicker>
       <p>
-        Latest complete grid interval starts at{' '}
+        The latest five-minute grid reading starts at{' '}
         <b>
           {atTime(v.current)} {zone(v.current)}
         </b>
-        . Live follows the latest publication. Power readings average five minutes and typically arrive
-        several minutes later. Replay follows interval start times.
+        . Readings usually arrive several minutes later. Live shows the latest information available.
+        During replay, the time marks the start of each reading.
       </p>
       {v.delayed && (
         <p className="notice">
@@ -95,19 +95,21 @@ export function Sources() {
       </p>
       <h3>Grid and generation</h3>
       <p>
-        Generation comes from Elexon’s FUELINST series. We sum positive domestic readings. Gas combines
-        CCGT and OCGT. Storage contributes while discharging. Pumping is shown as a load. Embedded
-        generation is often outside these meters, especially rooftop solar.
+        We add up the power that GB stations send to the grid, using Elexon’s five-minute figures
+        (FUELINST). Gas includes both types of gas turbine (CCGT and OCGT). We count electricity
+        produced by storage stations and show the electricity they use for pumping separately. Many
+        smaller sites, including rooftop solar, are outside these readings.
       </p>
       <p>
-        INDO demand excludes interconnector, pumping and station transformer demand. Solar is a separate
-        national PV_Live estimate, time-shifted from interval end to start. Carbon intensity is NESO’s
-        regional consumption forecast. Wind forecasts cover farms with operational meters. Frequency
-        only has a recent ten-minute trace.
+        GB grid demand (INDO) leaves out exports, storage pumps and station transformers. The national
+        solar estimate comes from PV_Live. We show the start of the half hour it covers. Britain’s grid
+        operator, NESO, estimates the CO₂ released for each unit of electricity used in each area. Wind
+        forecasts cover farms the operator monitors. Grid frequency covers the last ten minutes.
       </p>
       <p>
-        Interconnector flows are positive into GB. Arrows trace schematic routes. A cable’s rated
-        maximum can differ from its available capacity.
+        Interconnectors are power cables between grids. A positive reading means power is entering Great
+        Britain. The routes on the map are approximate. A cable can have less capacity available than
+        its rated maximum.
       </p>
       <Outside href="https://www.ofgem.gov.uk/sites/default/files/2026-01/State-of-the-Market-Energy-Infrastructure-Highlights-January-2026.pdf#page=25">
         Ofgem interconnector ratings
@@ -119,14 +121,14 @@ export function Sources() {
         capacities may use different AC or DC ratings. Locations are approximate.
       </p>
       <p>
-        Where available, planned output is the half-hour average of the final notifications for matched
-        generating units. Any subsequent balancing action can change actual production. We omit a site
-        if a linked unit is missing.
+        A station’s planned output is the average power it told the grid operator it expected to produce
+        over half an hour. Elexon calls these plans Final Physical Notifications. Actual output can
+        change. We only show a plan when all linked units have reported.
       </p>
       <p>
-        Open-Meteo supplies hourly 120 m wind models. The animated field interpolates direction and
-        speed across 63 points. Each of seven farms has a separate local model sample. Particle speed is
-        illustrative.
+        Open-Meteo estimates the wind 120 metres above the surface every hour. The animation uses
+        direction and speed at 63 points. Use the local readings in mph at the seven farms for wind
+        speeds. The moving dots are a visual guide.
       </p>
       <details>
         <summary>Station catalogues and operator sources</summary>
@@ -150,29 +152,29 @@ export function Sources() {
       <Outside href={references.cashflows}>Elexon · Indicative payments (EBOCF)</Outside>
       <Outside href={references.bidSign}>Elexon · Payment directions</Outside>
       <p>
-        The estimate by the logo values gross imports in the latest hour with twelve consecutive
-        readings and matching prices. It always follows new publications, even during replay. Public
-        cable data cannot measure the cost of a cheaper alternative.
+        The figure beside the logo estimates the value of all electricity coming into Britain before
+        subtracting exports. It uses the latest full hour with readings and matching prices, even during
+        replay. Cable readings alone cannot tell us what traders paid or how much could have been saved.
       </p>
       <button className="text-button" onClick={() => v.explain()}>
         Why is electricity so expensive?
       </button>
       <p>
-        APX is a short-term wholesale index in £/MWh. The trade estimate uses this index to value
-        individual five-minute flows. European day-ahead prices from Bundesnetzagentur | SMARD.de via
-        Fraunhofer ISE’s Energy-Charts use €/MWh. European data is filtered to the displayed time range.
+        We value each five-minute cable reading at the GB wholesale trading price (APX) for that half
+        hour. The prices shown on the European map were agreed the previous day, in euros per MWh. They
+        come from Bundesnetzagentur | SMARD.de via Fraunhofer ISE’s Energy-Charts.
       </p>
       <p>
-        NESO daily figures cover six balancing categories. Thermal constraints can overlap with that
-        subtotal. The separately dated monthly benchmark is transcribed from the October 2026 report.
-        Wind reductions use accepted negative volumes by farm, published separately from cost data.
+        NESO’s daily figures cover six ways of keeping the grid in balance. They already include some
+        costs of preventing power line overloads. The monthly costs and estimates come from the October
+        2026 report. NESO also publishes the amount of wind power each farm agreed to cut.
       </p>
       <Outside href={benchmarkSource}>NESO monthly balancing report</Outside>
       <Outside href="https://www.smard.de/en/">Bundesnetzagentur · SMARD</Outside>
       <p>
-        Electricity-only estimates annualise Ofgem’s single-rate Direct Debit price cap at your chosen
-        usage. The rates apply to their displayed quarters. Distribution areas use approximate
-        boundaries.
+        The Bills tab shows one household’s estimated yearly electricity cost. We use your chosen number
+        of units (kWh) and hold Ofgem’s capped Direct Debit rates constant for a year. Those rates apply
+        for three months and assume one price all day. Map boundaries are approximate.
       </p>
       {quarters.map((q) => (
         <Outside key={q.start} href={q.source}>

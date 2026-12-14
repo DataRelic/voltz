@@ -27,6 +27,24 @@
   width: 15px;
   height: 1.5px;
 }
+.hero-heading {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.figure-help {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  color: var(--muted);
+}
+.figure-help:hover,
+.figure-help:focus-visible {
+  color: var(--in);
+  background: #5af4ce12;
+}
 .hero h1 {
   color: var(--paper);
   font-weight: 500;
@@ -48,6 +66,25 @@
   font-size: 0.344em;
   font-weight: 450;
   letter-spacing: -0.048em;
+  white-space: nowrap;
+}
+.reading-context {
+  color: var(--plain);
+  font-size: var(--small);
+  line-height: 1.45;
+  letter-spacing: -0.006em;
+  margin-top: calc(10 * var(--u));
+  text-wrap: pretty;
+}
+.reading-context strong {
+  color: var(--paper);
+  font-weight: 550;
+  white-space: nowrap;
+}
+.flow-comparison {
+  font-size: var(--font);
+  color: var(--plain);
+  margin-bottom: calc(7 * var(--u));
 }
 .hero.compact .hero-value {
   font-size: clamp(42px, min(22cqw, 8vh), 82px);
@@ -482,17 +519,20 @@ button.reading:hover .reading-value {
 .connection .line-item small {
   margin: 0;
 }
-@media (min-width: 961px) and (max-height: 830px) {
+@media (min-width: 961px) {
   .link-detail:has(.connection:nth-child(3)) .connection-list,
   .link-detail:has(.connection:nth-child(3)) .division {
-    margin: 6px 0;
+    margin: calc(7 * var(--u)) 0;
   }
   .link-detail:has(.connection:nth-child(3)) .trace {
     height: calc(var(--u) * 32);
     margin: 6px 0 2px;
   }
   .link-detail:has(.connection:nth-child(3)) .connection {
-    margin-top: 5px;
+    margin-top: calc(6 * var(--u));
+  }
+  .link-detail:has(.connection:nth-child(3)) .connection .line-item {
+    padding-block: 4px;
   }
 }
 .connection .caption {
@@ -676,9 +716,6 @@ button.reading:hover .reading-value {
 .cut-detail {
   width: 100%;
   margin-top: 10px;
-}
-.scene-Wind .hero h1 {
-  white-space: nowrap;
 }
 .wind-peak .trace {
   margin-block: calc(10 * var(--u));
@@ -1097,7 +1134,12 @@ button.reading:hover .reading-value {
   color: var(--accent);
   font: 500 var(--font)/1.25 var(--mono);
 }
-.carbon-scale {
+.district-label b small {
+  font-size: 0.79em;
+  margin-left: 3px;
+}
+.carbon-scale,
+.bill-key {
   position: absolute;
   top: calc(28 * var(--u));
   left: 13px;
@@ -1108,13 +1150,23 @@ button.reading:hover .reading-value {
   color: var(--plain);
   filter: drop-shadow(0 1px 5px #020711);
 }
-.carbon-scale i {
-  background: linear-gradient(to right, #46f0c6, #36b9d3, #5a93fb, #ba9df3, #ff9d55);
+.carbon-scale i,
+.bill-key i {
   height: 4px;
   margin: 6px 0;
   display: block;
 }
-.carbon-scale > div {
+.carbon-scale i {
+  background: linear-gradient(to right, #46f0c6, #36b9d3, #5a93fb, #ba9df3, #ff9d55);
+}
+.bill-ranks i {
+  flex: 1;
+}
+.bill-ranks {
+  gap: 1px;
+}
+.carbon-scale > div,
+.bill-key > div {
   display: flex;
   justify-content: space-between;
 }

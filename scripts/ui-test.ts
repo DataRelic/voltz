@@ -2,11 +2,11 @@ import { strict as assert } from 'node:assert'
 import { chromium, type Page, type Locator } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
 import type { Snapshot } from '../shared/snapshot.ts'
-import { annualBill } from '../shared/bills.ts'
+import { annualBill, quarters } from '../shared/bills.ts'
 import { latestPricedHour, latestWindHour } from '../shared/evidence.ts'
 import { compareReductions } from '../shared/reductions.ts'
-import { money, atTime, flowMw, netWindPayment } from '../src/format.ts'
-import { netFor, neighbours } from '../shared/power.ts'
+import { money, atTime, flowMw, netWindPayment, unitPence } from '../src/format.ts'
+import { exchange, netFor, neighbours } from '../shared/power.ts'
 
 const base = new URL(process.argv[2] ?? 'http://127.0.0.1:5173/')
 const capture = process.env.VOLTZ_SCREENSHOTS
@@ -112,7 +112,7 @@ async function main() {
   assert.match(await p.locator('.clock').innerText(), /GMT|BST/)
   await layout(p)
   await shot(p, 'flows')
-  await button(p, 'All 10 interconnectors').click()
+  await button(p, 'See all 10 power cables').click()
   assert.equal(await p.locator('dialog button.cable-row').count(), 10)
   await p.locator('dialog button.cable-row').filter({ hasText: 'ElecLink' }).click()
   assert.equal(await p.locator('.connection').count(), 3)
@@ -161,7 +161,7 @@ async function main() {
   assert.equal(await scrubber.inputValue(), '0')
   await scrubber.press('End')
   assert.ok(await p.locator('.health.live,.health.delayed').isVisible())
-  await p.locator('.reading').filter({ hasText: 'Demand' }).click()
+  await p.locator('.reading').filter({ hasText: 'GB demand' }).click()
   await p.locator('.demand-mix').waitFor()
   await button(p, 'Compare the three nations').click()
   await p.locator('dialog').waitFor()
@@ -170,7 +170,8 @@ async function main() {
   await close(p)
   await p.getByLabel('Electricity consumption area').selectOption('_P')
   await button(p, 'See household rates here').click()
-  assert.equal(await p.locator('.hero h1').innerText(), 'Northern Scotland')
+  assert.equal(await p.locator('.hero h1').innerText(), 'Home electricity bill')
+  assert.equal(await p.locator('.main-stat .kicker').textContent(), 'Northern Scotland rates')
   await button(p, 'Jan – Mar 2027').click()
   await p.locator('#kwh').fill('3200')
   await p.locator('#kwh').press('Enter')
@@ -179,8 +180,8 @@ async function main() {
     new RegExp(money(annualBill('_P', 3200, 1).total, 0)),
   )
   await p.locator('.bill-row').filter({ hasText: 'London' }).click()
-  assert.equal(await p.locator('.hero h1').innerText(), 'London')
-  await button(p, 'Why do regions pay different rates?').click()
+  assert.equal(await p.locator('.main-stat .kicker').textContent(), 'London rates')
+  await button(p, 'How do prices vary by area?').click()
   await p
     .locator('dialog')
     .getByText(/2,500 kWh/)
@@ -297,11 +298,11 @@ async function main() {
   await p.locator('.month').first().click()
   assert.match(await p.locator('.main-stat').innerText(), /APRIL|April/)
   await button(p, 'Network').click()
-  await p.locator('.boundary-label').filter({ hasText: 'SCOTEX' }).click()
+  await p.locator('.boundary-label').filter({ hasText: 'Scotland to England' }).click()
   assert.equal(await p.locator('.boundary-detail h2').innerText(), 'Scotland to England')
   const high = button(p, 'Go to highest day')
   if (await high.isVisible()) await high.click()
-  await button(p, 'All six boundaries').click()
+  await button(p, 'All six areas').click()
   await button(p, 'Data sources').click()
   assert.equal(await p.locator('.source-row').count(), 17)
   await shot(p, 'sources')
@@ -419,7 +420,7 @@ async function explainer() {
     )
     if (await p.locator('.prior-transfer').count()) {
       await p.locator('.prior-transfer').click()
-      assert.match(await p.locator('.cut-transfer').innerText(), /Scottish transfer/)
+      assert.match(await p.locator('.cut-transfer').innerText(), /Scottish border/)
     }
     await badge.click()
     await button(dialog, 'Grid limits').click()
@@ -442,7 +443,7 @@ async function explainer() {
   await area.selectOption('_P')
   assert.deepEqual(await dialog.locator('.bill-stacks strong').allTextContents(), ['£860', '£1,011'])
   await button(dialog, 'Compare regions at your own usage').click()
-  assert.equal(await p.locator('.hero h1').innerText(), 'Northern Scotland')
+  assert.equal(await p.locator('.main-stat .kicker').textContent(), 'Northern Scotland rates')
   await badge.click()
   await button(dialog, 'Decisions').click()
   assert.equal(new URL(p.url()).hash, '#why-policy')
@@ -477,6 +478,91 @@ async function explainer() {
   await p.close()
   console.info('Import badge, evidence, linked half hours, household costs and share links passed')
 }
+async function readings() {
+  const p = await browser.newPage({ viewport: { width: 961, height: 700 }, reducedMotion: 'reduce' })
+  guard(p)
+  const snapshot = (await (await p.request.get(new URL('/api/snapshot', base).href)).json()) as Snapshot
+  const frame = snapshot.feeds.grid!.data.at(-1)!
+  const market = snapshot.feeds.market!.data
+  const start = Math.floor(Date.parse(frame.time) / 1800000) * 1800000
+  // Cover a late price publication without extending its price into the unpriced period.
+  const previous = new Date(start - 1800000).toISOString()
+  market.price = [{ time: previous, value: 150.93 }]
+  await p.route('**/api/snapshot', (route) => route.fulfill({ json: snapshot }))
+  await p.goto(new URL('#bills', base).href)
+  await p.locator('.scene-Bills').waitFor()
+  await p.evaluate(() => document.fonts.ready)
+  await button(p, quarters[0].label).click()
+  const headline = p.locator('.main-stat')
+  const guide = button(p, 'What does this figure mean?')
+  assert.match(await headline.innerText(), /GB AVERAGE RATES/)
+  assert.match(await headline.innerText(), /Home electricity bill/)
+  assert.match(await headline.innerText(), /£858/)
+  assert.match(await headline.innerText(), /one household/)
+  assert.match(await headline.innerText(), /2,500 kWh/)
+  assert.match(await p.locator('.bill-detail').innerText(), /£658.00[\s\S]*£200.13[\s\S]*£71.51/)
+  assert.match(await p.locator('.stamp').innerText(), /Oct.*Dec 2026/)
+  await layout(p)
+  await guide.click()
+  assert.match(await p.locator('dialog').innerText(), /£858.13/)
+  await close(p)
+  await p.locator('#kwh').fill('0')
+  assert.match(await headline.innerText(), /£200/)
+  assert.match(await p.locator('.bill-bottom').innerText(), /daily charge/)
+  await p.locator('#kwh').fill('15000')
+  await p.locator('#kwh').press('Enter')
+  await p.locator('.bill-row').filter({ hasText: 'N Wales & Merseyside' }).click()
+  await button(p, quarters[1].label).click()
+  assert.match(await headline.innerText(), /15,000 kWh/)
+  assert.match(await p.locator('.stamp').innerText(), /Jan.*Mar 2027/)
+  assert.ok((await headline.innerText()).includes(money(annualBill('_D', 15000, 1).total, 0)))
+  await layout(p)
+  await p.setViewportSize({ width: 320, height: 675 })
+  await layout(p)
+  await p.locator('.bill-row').filter({ hasText: 'London' }).click()
+  assert.equal(await p.evaluate(() => window.scrollY), 0)
+  assert.equal(await p.locator('.main-stat .kicker').textContent(), 'London rates')
+  assert.ok((await headline.innerText()).includes(money(annualBill('_C', 15000, 1).total, 0)))
+  await guide.click()
+  assert.match(await p.locator('dialog').innerText(), /15,000 kWh/)
+  await button(p, 'Where does the money go?').click()
+  assert.match(await p.locator('dialog').innerText(), /2,500 kWh[\s\S]*15,000 kWh/)
+  await close(p)
+  await p.setViewportSize({ width: 1280, height: 720 })
+  for (const name of ['Generation', 'Flows', 'Demand', 'Wind']) {
+    await scene(p, name)
+    if (name === 'Flows') {
+      const { net } = exchange(frame)
+      assert.equal(
+        await headline.locator('h1').innerText(),
+        net > 0 ? 'Britain imported' : net < 0 ? 'Britain exported' : 'Equal in and out',
+      )
+      if (net)
+        assert.equal(
+          await headline.locator('.flow-comparison').innerText(),
+          net > 0 ? 'more than it exported' : 'more than it imported',
+        )
+    }
+    if (name === 'Demand') assert.match(await p.locator('.carbon-scale').innerText(), /CO₂ per unit/)
+    await guide.click()
+    assert.match(await p.locator('dialog').innerText(), /1,000 megawatts/)
+    assert.match(await p.locator('dialog').innerText(), /kilowatt-hour/)
+    await close(p)
+  }
+  await scene(p, 'Costs')
+  assert.ok((await headline.innerText()).includes(unitPence(150.93)))
+  assert.match(await headline.innerText(), /Last published price/)
+  assert.ok((await p.locator('.stamp').innerText()).includes(atTime(previous)))
+  assert.match(await p.locator('.trade-period').innerText(), /6 of 288/i)
+  await button(p, 'Balancing').click()
+  assert.match(await p.locator('.stamp').innerText(), /Daily costs/)
+  assert.match(await headline.innerText(), /grid operator spent/)
+  await button(p, 'Network').click()
+  assert.match(await headline.innerText(), /Cost of grid limits/)
+  await p.close()
+  console.info('Household examples, plain language guides, direction, prices and report dates passed')
+}
+
 async function resilience() {
   const p = await browser.newPage({ viewport: { width: 1366, height: 768 } })
   p.setDefaultTimeout(9000)
@@ -535,6 +621,7 @@ async function resilience() {
   console.info('Tour, outage, retry, stale and missing feeds passed')
 }
 try {
+  await readings()
   await explainer()
   await main()
   await resilience()

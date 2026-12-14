@@ -15,7 +15,16 @@ import {
   unitPower,
   zone,
 } from '../format.ts'
-import { css, flowColour, Hero, Kicker, LineItem, More, PanelHeading } from '../components/Atoms.tsx'
+import {
+  css,
+  flowBalance,
+  flowColour,
+  Hero,
+  Kicker,
+  LineItem,
+  More,
+  PanelHeading,
+} from '../components/Atoms.tsx'
 
 export function ReductionSummary() {
   const v = useVoltz()
@@ -40,25 +49,28 @@ export function ReductionSummary() {
     <>
       <div className="main-stat">
         <Hero
-          label="Wind turned down"
+          label="Wind output cut"
+          guide="cuts"
           value={amount >= 1000 ? gw(amount) : num(amount)}
           unit={amount >= 1000 ? 'GW' : 'MW'}
           colour="var(--solar)"
           compact
         >
           <div className="tick-change">
-            {atTime(cut.time)} {zone(cut.time)}
+            {atTime(cut.time)} {zone(cut.time)} · 30 min average
           </div>
         </Hero>
         {cut.bid ? (
           <button type="button" className="note cut-payment" onClick={() => v.open('cuts')}>
-            <span>{num(amount / 2)} MWh · 30 min</span>
+            <span>Farms agreed to produce {num(amount / 2)} MWh less.</span>
             <b>
               {netWindPayment(cut.bid)} <ChevronRight size={13} />
             </b>
           </button>
         ) : (
-          <p className="note">{num(amount / 2)} MWh over half an hour. No matching payment data.</p>
+          <p className="note">
+            Farms agreed to produce {num(amount / 2)} MWh less. Payment data unavailable.
+          </p>
         )}
       </div>
       <div className="division cut-flows">
@@ -68,7 +80,7 @@ export function ReductionSummary() {
             <LineItem label="Into GB" value={unitPower(trade.incoming)} colour="var(--in)" />
             <LineItem label="Out of GB" value={unitPower(trade.outgoing)} colour="var(--out)" />
             <LineItem
-              label={trade.net > 0 ? 'Net imports' : trade.net < 0 ? 'Net exports' : 'Net flow'}
+              label={flowBalance(trade.net)}
               value={unitPower(trade.net)}
               colour={flowColour(trade.net)}
             />
@@ -80,11 +92,7 @@ export function ReductionSummary() {
       </div>
       <div className="division cut-transfer">
         <PanelHeading>
-          {south !== undefined
-            ? 'Scottish transfer'
-            : cut.bid
-              ? 'Wind bids · 30 min'
-              : 'Scottish transfer'}
+          {south === undefined && cut.bid ? 'Payments for this cut' : 'Scottish border'}
         </PanelHeading>
         {south !== undefined ? (
           <>
@@ -103,18 +111,22 @@ export function ReductionSummary() {
         ) : cut.bid ? (
           <>
             <LineItem label="To wind farms" value={money(cut.bid.received, 0)} colour="var(--out)" />
-            <LineItem label="Paid back" value={money(cut.bid.returned, 0)} colour="var(--in)" />
+            <LineItem
+              label="Paid back by farms"
+              value={money(cut.bid.returned, 0)}
+              colour="var(--in)"
+            />
             {recentTransfer && (
               <button
                 className="text-button prior-transfer"
                 onClick={() => v.chooseCut(recentTransfer.time)}
               >
-                Last Scottish transfer · {atTime(recentTransfer.time)}
+                Scottish border flows · {atTime(recentTransfer.time)}
               </button>
             )}
           </>
         ) : (
-          <p className="note">No matching Scottish transfer.</p>
+          <p className="note">No Scottish border reading for this half hour.</p>
         )}
         <More onClick={() => v.open('cuts')}>How to read these figures</More>
       </div>
@@ -160,7 +172,9 @@ export function ReductionSites() {
         )}
       </div>
       <p className="note">
-        {priced ? 'Net to farms · minus means paid back' : 'Up to ten farms · average MW'}
+        {priced
+          ? 'Payments to farms. A minus sign means the farm paid money back.'
+          : 'Average power cut per farm in MW'}
       </p>
       <div className="cut-list">
         {cut.sites.map((f) => {
@@ -219,7 +233,7 @@ export function ReductionSites() {
       )}
       <p className="note cut-limit">
         {cut.bid
-          ? 'Indicative Elexon payments for reducing wind. Replacement power costs are separate.'
+          ? 'Elexon’s payments are provisional. Power bought to replace the wind costs extra.'
           : 'A reduction can coincide with imports. These readings alone cannot explain why a farm was turned down.'}
       </p>
     </section>
