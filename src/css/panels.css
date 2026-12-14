@@ -1067,7 +1067,7 @@ button.reading:hover .reading-value {
 .bill-options button:hover {
   border-color: var(--accent);
 }
-.bill-options span small {
+.bill-options button > span:first-child small {
   display: block;
   font: 400 clamp(10px, 3.85cqw, 13px)/1.4 var(--body);
   color: var(--muted);
@@ -1281,4 +1281,74 @@ button.reading:hover .reading-value {
 }
 .health.report {
   color: var(--sea);
+}
+
+.bill-amount {
+  text-align: right;
+  font: 500 clamp(11px, 4.35cqw, 15px)/1.4 var(--body);
+  white-space: nowrap;
+  color: var(--plain);
+}
+.bill-amount > span {
+  display: block;
+}
+.bill-amount.large strong {
+  font-size: clamp(20px, 9.3cqw, 36px);
+}
+.survey-link,
+.household-rate {
+  width: 100%;
+  border-radius: 5px;
+  padding: calc(8 * var(--u)) 3.2cqw;
+  margin-top: calc(11 * var(--u));
+  border: 1px solid #649ad53d;
+  background: linear-gradient(100deg, #12325966, #17395921);
+  color: var(--paper);
+  font-size: var(--small);
+  line-height: 1.32;
+}
+.survey-link:hover,
+.household-rate:hover {
+  border-color: #70b2ed;
+}
+.survey-link,
+.household-rate > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+}
+.survey-link b,
+.household-rate b {
+  margin-left: auto;
+  color: #90cdff;
+  font: 550 clamp(15px, 6cqw, 21px)/1.25 var(--display);
+  white-space: nowrap;
+  letter-spacing: -0.03em;
+}
+.survey-link b small {
+  font-size: 0.75em;
+}
+.survey-link span small,
+.household-rate small {
+  display: block;
+  color: var(--muted);
+  font: 400 var(--tiny)/1.4 var(--body);
+  margin-top: 1px;
+}
+.survey-link svg,
+.household-rate svg {
+  color: #90cdff;
+  flex-shrink: 0;
+}
+.household-rate {
+  grid-column: 1/-1;
+  letter-spacing: -0.02em;
+}
+.household-rate b {
+  font-size: clamp(13px, 5.25cqw, 19px);
+}
+.household-rate small:first-of-type {
+  color: var(--plain);
+  font-size: var(--small);
 }

@@ -1,22 +1,38 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { annualBill, billDate, billYear, pastBill, regions } from '../shared/bills.ts'
+import {
+  annualBill,
+  billDate,
+  billYear,
+  pastBill,
+  regions,
+  yearAtRates,
+  householdHistory,
+  survey,
+  surveyMonth,
+} from '../shared/bills.ts'
 import { priceCaps } from '../shared/caps.ts'
 
 const close = (actual: number, expected: number) =>
   assert.ok(Math.abs(actual - expected) < 1e-8, actual + ' should equal ' + expected)
 
 test('each Ofgem table reproduces the published GB unit and daily rates after VAT', () => {
-  for (const [i, cap] of priceCaps.entries()) {
-    assert.deepEqual(Object.keys(cap.charges).sort(), [...regions].sort())
-    assert.equal(cap.benchmark, [3100, 2700, 2700, 2500, 2500, 2500][i])
-    assert.equal(cap.vat, i < 4 ? 5 : 0)
-    const gross = (100 + cap.vat) / regions.length
-    const charges = Object.values(cap.charges)
-    const daily = (charges.reduce((sum, [fixed]) => sum + fixed, 0) * gross) / 365
-    const unit = (charges.reduce((sum, [fixed, full]) => sum + full - fixed, 0) * gross) / cap.benchmark
-    assert.equal(daily.toFixed(2), cap.daily.toFixed(2), cap.label)
-    assert.equal(unit.toFixed(2), cap.unit.toFixed(2), cap.label)
+  for (const q of priceCaps) {
+    for (const fuel of ['electricity', 'gas'] as const) {
+      const rate = q[fuel]
+      assert.deepEqual(Object.keys(rate.charges).sort(), [...regions].sort())
+      const benchmark =
+        q.start < '2026-01-01' ? [3100, 12000] : q.start < '2026-07-01' ? [2700, 11500] : [2500, 9500]
+      assert.equal(rate.benchmark, benchmark[fuel === 'gas' ? 1 : 0])
+      assert.equal(rate.vat, fuel === 'gas' || q.start < '2026-10-01' ? 5 : 0)
+      const gross = (100 + rate.vat) / regions.length
+      const charges = Object.values(rate.charges)
+      const daily = (charges.reduce((sum, [fixed]) => sum + fixed, 0) * gross) / 365
+      const unit =
+        (charges.reduce((sum, [fixed, full]) => sum + full - fixed, 0) * gross) / rate.benchmark
+      assert.equal(daily.toFixed(2), rate.daily.toFixed(2), q.label + ' ' + fuel)
+      assert.equal(unit.toFixed(2), rate.unit.toFixed(2), q.label + ' ' + fuel)
+    }
   }
 })
 
@@ -71,13 +87,13 @@ test('British midnight rolls the year independently of the visitor’s timezone,
   assert.equal(billDate(Date.parse('2026-12-31T23:59:59Z')), '2026-12-31')
   const jan = billYear('2027-01-01')!
   assert.equal(jan.periods.length, 4)
-  assert.equal(jan.periods.at(-1)?.cap.unit, 26.32)
+  assert.equal(jan.periods.at(-1)?.cap.electricity.unit, 26.32)
   assert.equal(billYear('2027-01-02')!.periods.at(-1)?.days, 1)
-  assert.equal(billYear('2027-01-02')!.periods.at(-1)?.cap.unit, 32.69)
+  assert.equal(billYear('2027-01-02')!.periods.at(-1)?.cap.electricity.unit, 32.69)
 })
 
 test('every supported day is fully covered without gaps or double counting across regions', () => {
-  for (let t = Date.parse('2026-10-01'); t <= Date.parse('2027-04-01'); t += 86400000) {
+  for (let t = Date.parse('2025-10-01'); t <= Date.parse('2027-04-01'); t += 86400000) {
     const year = billYear(billDate(t))!
     assert.equal(
       year.periods.reduce((sum, p) => sum + p.days, 0),
@@ -85,6 +101,10 @@ test('every supported day is fully covered without gaps or double counting acros
     )
     close(
       year.periods.reduce((sum, p) => sum + p.share, 0),
+      1,
+    )
+    close(
+      year.periods.reduce((sum, p) => sum + p.gasShare, 0),
       1,
     )
     for (const r of regions) {
@@ -102,12 +122,12 @@ test('every supported day is fully covered without gaps or double counting acros
 })
 
 test('unpublished, incomplete and overlapping price histories are never extrapolated', () => {
-  assert.equal(billYear('2026-09-30'), null)
+  assert.equal(billYear('2025-09-30'), null)
   assert.equal(billYear('2027-04-02'), null)
   assert.equal(
     billYear(
       '2026-12-14',
-      priceCaps.filter((_, i) => i !== 2),
+      priceCaps.filter((q) => q.start !== '2026-04-01'),
     ),
     null,
   )
@@ -115,7 +135,7 @@ test('unpublished, incomplete and overlapping price histories are never extrapol
     assert.equal(
       billYear(
         '2026-12-14',
-        priceCaps.map((c, i) => (i === 1 ? { ...c, end } : c)),
+        priceCaps.map((c) => (c.start === '2026-01-01' ? { ...c, end } : c)),
       ),
       null,
     )
@@ -137,4 +157,56 @@ test('leap years charge each day once and preserve the annual kWh', () => {
   )
   const next = billYear('2029-03-01', shifted)!
   assert.equal(next.days, 365)
+})
+
+test('survey means remain separate from the tariff calculator and include all UK households', () => {
+  assert.equal(surveyMonth(survey.latest.electricity).toFixed(2), '86.67')
+  assert.equal(survey.latest.electricity * 52, 1040)
+  assert.equal(surveyMonth(survey.latest.gas).toFixed(2), '61.10')
+  assert.equal(survey.previous.electricity * 52, 1118)
+})
+
+test('today, a rolling year and the preceding year give three different comparisons', () => {
+  const latest = billYear('2026-12-14')!
+  const prior = billYear(latest.start)!
+  assert.equal(prior.start, '2024-12-14')
+  assert.equal(prior.end, '2025-12-13')
+  const use = { electricity: { usage: 2500 }, gas: { usage: 9500 } }
+  const older = householdHistory('GB', use, prior)
+  const past = householdHistory('GB', use, latest)
+  const current = yearAtRates('GB', use, 0)
+  assert.equal(older.electricity.total.toFixed(2), '846.95')
+  assert.equal(past.electricity.total.toFixed(2), '863.21')
+  assert.equal(current.electricity.total.toFixed(2), '858.13')
+  assert.equal(older.gas!.total.toFixed(2), '729.38')
+  assert.equal(past.gas!.total.toFixed(2), '734.67')
+  close(current.gas!.total, 9500 * 0.0797 + 365 * 0.2968)
+  close(current.total, 1723.6115)
+  assert.equal(past.total.toFixed(2), '1597.88')
+  assert.equal((past.total / 12).toFixed(2), '133.16')
+  assert.equal((annualBill('GB', 3800, 0).total / 12).toFixed(2), '100.02')
+  close(yearAtRates('GB', use, 1).total, 2166.583)
+})
+
+test('mains gas has its own winter consumption profile, VAT and daily charge', () => {
+  const year = billYear('2027-01-01')!
+  const use = { electricity: { usage: 0 }, gas: { usage: 9500 } }
+  for (const area of ['GB', ...regions]) {
+    const withGas = householdHistory(area, use, year)
+    const without = householdHistory(area, { electricity: use.electricity }, year)
+    assert.equal(without.gas, null)
+    close(without.total, withGas.electricity.total)
+    close(withGas.total - without.total, withGas.gas!.total)
+    const gas = withGas.gas!
+    ;[3800, 1900, 950, 2850].forEach((kwh, i) => close(gas.periods[i].kwh, kwh))
+    const connected = yearAtRates(area, { ...use, gas: { usage: 0 } }, 0)
+    assert.ok(connected.gas!.fixed > 0)
+    close(connected.gas!.total, connected.gas!.fixed)
+    close(connected.electricity.energy, 0)
+  }
+  close(annualBill('_P', 9500, 0, 'gas').total, 816.02 * 1.05)
+  close(annualBill('_P', 0, 0, 'gas').total, 103.85 * 1.05)
+  const custom = householdHistory('GB', { ...use, gas: { usage: 9500, actual: [0, 0, 0, 9500] } }, year)
+  close(custom.gas!.energy, 9500 * 0.0797)
+  close(custom.electricity.energy, 0)
 })

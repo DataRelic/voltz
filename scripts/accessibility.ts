@@ -38,7 +38,10 @@ try {
     'Network guide',
     'Bills',
     'Bills guide',
+    'UK spending',
     'Bill usage entry',
+    'Household with gas',
+    'Gas usage entry',
     'Imports',
     'Grid limits',
     'Your bill',
@@ -47,9 +50,19 @@ try {
   ]) {
     if (name.endsWith(' guide')) {
       await page.getByRole('button', { name: 'What does this figure mean?' }).click()
-    } else if (name === 'Bill usage entry') {
+    } else if (name === 'UK spending') {
+      await page.locator('.survey-link').click()
+    } else if (name === 'Household with gas') {
+      await page.getByLabel('Include mains gas').check()
+    } else if (name === 'Bill usage entry' || name === 'Gas usage entry') {
+      await page.locator('.bill-bottom button').click()
+      if (name === 'Gas usage entry')
+        await page.getByRole('button', { name: 'Mains gas', exact: true }).click()
       const entry = page.getByRole('button', { name: 'Enter my kWh for each period' })
-      if (!(await entry.count())) continue
+      if (!(await entry.count())) {
+        await page.keyboard.press('Escape')
+        continue
+      }
       await entry.click()
     } else if (name === 'Wind payments') {
       const amount = page.locator('.cut-payment')
@@ -80,8 +93,12 @@ try {
     })
     violations.push(...result.map((v) => name + ' ' + v))
     console.info(name, result.length + ' violations')
-    if (name === 'Bills guide' && (await page.locator('.bill-actions').count())) continue
-    if (name === 'Wind payments' || name === 'Bill usage entry' || name.endsWith(' guide'))
+    if (
+      name === 'Wind payments' ||
+      name === 'UK spending' ||
+      name.endsWith(' usage entry') ||
+      name.endsWith(' guide')
+    )
       await page.keyboard.press('Escape')
   }
   assert.deepEqual(violations, [])

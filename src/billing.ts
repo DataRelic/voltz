@@ -4,65 +4,23 @@ import {
   billDate,
   billYear,
   initialQuarter,
-  pastBill,
+  householdHistory,
   quarters,
   regions,
+  typicalUsage,
+  yearAtRates,
+  type Fuel,
 } from '../shared/bills.ts'
 
-// One calculator feeds the summary, map, rankings and explanation. User-entered
-// kWh belong to specific dates and stay in memory only for this page session.
-export function useBilling(clock: number) {
-  const [region, setRegion] = useState('GB')
-  const [usage, changeUsage] = useState(2500)
+// Entered usage belongs to specific dates. Keep it in memory only, and use
+// the seasonal estimate again when a new UK day changes those dates.
+function useMeter(fuel: Fuel, today: string) {
+  const [usage, changeUsage] = useState(typicalUsage[fuel])
   const [entries, setEntries] = useState<{ today: string; values: number[] }>()
-  const [selection, select] = useState<number>()
-  const [showPast, setShowPast] = useState(true)
-  const today = billDate(clock)
-  const year = useMemo(() => billYear(today), [today])
   const actual = entries?.today === today ? entries.values : undefined
-  const quarter = selection ?? initialQuarter(new Date(clock))
-  const cap = quarters[quarter]
-  const current = today >= cap.start && today <= cap.end
-  const historical = showPast && !!year
-  const period = cap.label.replace(' – ', '–')
-  const label = current ? 'today’s prices' : period + ' prices'
-
-  const rows = useMemo(
-    () =>
-      regions
-        .map((r) =>
-          historical && year ? pastBill(r, usage, year, actual) : annualBill(r, usage, quarter),
-        )
-        .sort((a, b) => b.total - a.total),
-    [historical, year, usage, quarter, actual],
-  )
-  const past = year && pastBill(region, usage, year, actual)
-  const projected = annualBill(region, usage, quarter)
-  const shown = historical && past ? past : projected
-  const gb = historical && year ? pastBill('GB', usage, year, actual) : annualBill('GB', usage, quarter)
-
   return {
-    region,
-    setRegion,
     usage,
-    quarter,
-    cap,
-    current,
-    label,
-    period,
-    year,
-    historical,
     actual,
-    rows,
-    past,
-    projected,
-    shown,
-    gb,
-    setShowPast,
-    setQuarter: (i: number) => {
-      select(i)
-      setShowPast(false)
-    },
     setUsage: (kwh: number) => {
       changeUsage(kwh)
       setEntries(undefined)
@@ -70,7 +28,86 @@ export function useBilling(clock: number) {
     setPeriods: (values: number[]) => {
       changeUsage(values.reduce((sum, n) => sum + n, 0))
       setEntries({ today, values })
-      setShowPast(true)
+    },
+  }
+}
+
+export function useBilling(clock: number) {
+  const [region, setRegion] = useState('GB')
+  const [withGas, setWithGas] = useState(false)
+  const [selection, select] = useState<number>()
+  const [showPast, setShowPast] = useState(true)
+  const today = billDate(clock)
+  const electricity = useMeter('electricity', today)
+  const gas = useMeter('gas', today)
+  const year = useMemo(() => billYear(today), [today])
+  const priorYear = useMemo(() => year && billYear(year.start), [year])
+  const currentQuarter = initialQuarter(new Date(clock))
+  const quarter = selection ?? currentQuarter
+  const cap = quarters[quarter]
+  const current = today >= cap.start && today <= cap.end
+  const historical = showPast && !!year
+  const period = cap.label.replace(' – ', '–')
+  const label = current ? 'today’s prices' : period + ' prices'
+
+  const use = useMemo(
+    () => ({
+      electricity: { usage: electricity.usage, actual: electricity.actual },
+      gas: withGas ? { usage: gas.usage, actual: gas.actual } : undefined,
+    }),
+    [electricity.usage, electricity.actual, withGas, gas.usage, gas.actual],
+  )
+  const rows = useMemo(
+    () =>
+      regions
+        .map((r) =>
+          historical && year ? householdHistory(r, use, year) : yearAtRates(r, use, quarter),
+        )
+        .sort((a, b) => b.total - a.total),
+    [historical, year, use, quarter],
+  )
+  const past = year && householdHistory(region, use, year)
+  const previous =
+    priorYear && year?.periods.length === priorYear.periods.length
+      ? householdHistory(region, use, priorYear)
+      : null
+  const projected = yearAtRates(region, use, quarter)
+  const shown = historical && past ? past : projected
+  const gb = historical && year ? householdHistory('GB', use, year) : yearAtRates('GB', use, quarter)
+  // Markets always compares against the tariff in force today, independently
+  // of a replayed wholesale price or a different quarter previewed on Bills.
+  const retail = quarters.findIndex((q) => q.start <= today && today <= q.end)
+  return {
+    region,
+    setRegion,
+    electricity,
+    gas,
+    withGas,
+    setWithGas,
+    quarter,
+    cap,
+    current,
+    label,
+    period,
+    year,
+    priorYear,
+    historical,
+    rows,
+    past,
+    previous,
+    projected,
+    shown,
+    gb,
+    retail: retail < 0 ? null : annualBill(region, electricity.usage, retail),
+    showElectricityToday: () => {
+      setWithGas(false)
+      select(undefined)
+      setShowPast(false)
+    },
+    setShowPast,
+    setQuarter: (i: number) => {
+      select(i)
+      setShowPast(false)
     },
   }
 }

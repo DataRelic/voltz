@@ -240,7 +240,7 @@ function Insight() {
       <button className="insight" onClick={() => v.open('bills')}>
         <Info />
         {v.bill.past
-          ? 'Select either bill to see the breakdown and compare all 14 regions.'
+          ? 'Why can gas prices raise my electricity bill, even without gas at home?'
           : 'Change yearly use to compare one home in all 14 regions.'}
       </button>
     )
@@ -275,7 +275,7 @@ function Insight() {
       >
         <Info />
         {v.costView === 'Markets'
-          ? 'Suppliers buy ahead. A cheaper half hour may take months to affect your bill.'
+          ? 'What connects wholesale electricity prices to my home bill?'
           : v.costView === 'Network'
             ? 'The map shows where the grid operator paid to keep lines within their limits.'
             : 'Select a month in the chart or a separate day on the bottom row.'}

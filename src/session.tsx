@@ -14,7 +14,18 @@ export type FuelFilter = StationFuel | 'all' | 'anyWind'
 export type CountryFilter = Station['country'] | 'All GB'
 export type CostView = 'Markets' | 'Balancing' | 'Network'
 export type Dialog =
-  'sources' | 'regions' | 'cuts' | 'cables' | 'balances' | 'trade' | 'bills' | 'why' | 'power' | null
+  | 'sources'
+  | 'regions'
+  | 'cuts'
+  | 'cables'
+  | 'balances'
+  | 'trade'
+  | 'bills'
+  | 'spending'
+  | 'rates'
+  | 'why'
+  | 'power'
+  | null
 export const topics = ['Imports', 'Grid limits', 'Your bill', 'Decisions'] as const
 export type Topic = (typeof topics)[number]
 export const whyRoutes: Record<Topic, string> = {

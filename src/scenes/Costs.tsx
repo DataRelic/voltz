@@ -1,4 +1,4 @@
-import { ExternalLink } from 'lucide-react'
+import { ChevronRight, ExternalLink } from 'lucide-react'
 import { boundaries } from '../../shared/boundaries.ts'
 import { costLabels } from '../../shared/neso.ts'
 import { benchmarkSource, benchmarkYear, months } from '../../shared/benchmark.ts'
@@ -61,6 +61,7 @@ export function CostSummary() {
 function MarketSummary() {
   const v = useVoltz()
   const price = v.price
+  const { retail } = v.bill
   const pending = price && Date.parse(price.time) + HOUR / 2 <= v.time
   const national = estimateDemand(v.market?.demand ?? [], v.market?.price ?? [])
   const estimate = estimateTrade(v.frames, v.market?.price ?? [])
@@ -87,7 +88,7 @@ function MarketSummary() {
           <div className="reading-context">
             {price ? (
               <>
-                {pending ? 'Last published price' : 'Trading price'} before delivery costs.{' '}
+                {pending ? 'Last published price' : 'Trading price'} ·{' '}
                 <strong>{money(price.value)}</strong> per 1,000 kWh.
               </>
             ) : (
@@ -107,10 +108,30 @@ function MarketSummary() {
             </div>
           </div>
         )}
+        {retail && (
+          <button
+            className="household-rate"
+            onClick={() => {
+              v.bill.showElectricityToday()
+              v.select('Bills')
+            }}
+          >
+            <span>
+              Home electricity <b>{money(retail.total / 12)}/mo</b>
+              <ChevronRight size={14} aria-hidden="true" />
+            </span>
+            <small>
+              {retail.unit.toFixed(2)}p/kWh + {retail.standing.toFixed(2)}p a day
+            </small>
+            <small>
+              {retail.name} · {num(retail.kwh)} kWh/yr · today
+            </small>
+          </button>
+        )}
       </div>
       <div className="division valuation">
-        <PanelHeading>Estimated value</PanelHeading>
-        <p className="note">Latest 24 hours at GB wholesale prices</p>
+        <PanelHeading>24-hour estimates</PanelHeading>
+        <p className="note">At GB wholesale prices</p>
         <LineItem
           label="Power used from GB grid"
           note={
@@ -142,7 +163,6 @@ function MarketSummary() {
           label="Imports minus exports"
           value={estimate.matched ? largeMoney(estimate.imports - estimate.exports) : '—'}
         />
-        <p className="note">Imports help meet demand. Actual prices paid can differ.</p>
         <More onClick={() => v.open('trade')}>How this is calculated</More>
       </div>
     </>

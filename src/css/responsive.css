@@ -539,7 +539,7 @@
   .usage-entry {
     min-width: auto;
   }
-  .usage-entry input {
+  .usage-entry input[type='number'] {
     font-size: 21px;
   }
   .period-picker .tabs button {
@@ -1526,8 +1526,81 @@
     margin-top: calc(7 * var(--u));
   }
 }
-@media (min-width: 961px) and (max-height: 673px) {
-  .scene-Costs .valuation .note:last-of-type {
-    display: none;
+
+@media (min-width: 961px) {
+  .scene-Costs:has(.valuation) .left-side {
+    padding-block: calc(13 * var(--u));
+    gap: calc(8 * var(--u));
+  }
+  .scene-Costs .price-range > div {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 5px;
+  }
+  .scene-Costs .price-range b {
+    font-size: var(--font);
+  }
+  .scene-Bills .left-side {
+    gap: calc(7 * var(--u));
+    padding-block: calc(13 * var(--u));
+  }
+}
+@media (min-width: 961px) and (max-height: 820px) {
+  .scene-Bills .bill-detail {
+    padding-top: calc(8 * var(--u));
+  }
+  .scene-Bills .bill-detail .line-item {
+    padding-block: calc(4.5 * var(--u));
+  }
+  .bill-amount strong {
+    font-size: clamp(22px, min(10.5cqw, 3.8vh), 39px);
+  }
+  .survey-link,
+  .household-rate {
+    margin-top: calc(7 * var(--u));
+    padding-block: calc(5 * var(--u));
+  }
+}
+@media (min-width: 681px) and (max-width: 960px) {
+  .bill-controls {
+    gap: clamp(10px, 1.8vw, 16px);
+  }
+  .bill-controls .usage-entry label {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+}
+@media (max-width: 680px) {
+  .bill-controls {
+    grid-template-columns: 112px minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+  .bill-controls .kicker {
+    letter-spacing: 0.045em;
+    font-size: 10px;
+  }
+  .gas-entry {
+    grid-column: 1/-1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .gas-entry label {
+    min-height: 32px;
+    font-size: 12px;
+  }
+  .gas-entry span input[type='number'] {
+    width: 3.3em;
+    font-size: 19px;
+  }
+  .survey-link {
+    margin-top: 10px;
+  }
+  .household-rate {
+    margin-top: 9px;
+    padding: 9px 12px;
+  }
+  .household-rate b {
+    font-size: 16px;
   }
 }

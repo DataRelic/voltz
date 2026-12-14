@@ -1,6 +1,15 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp } from 'lucide-react'
-import { maxUsage, names, quarters, regions } from '../../shared/bills.ts'
+import { ArrowDown, ArrowUp, ChevronRight } from 'lucide-react'
+import {
+  maxGasUsage,
+  maxUsage,
+  names,
+  quarters,
+  regions,
+  survey,
+  surveyMonth,
+  type Fuel,
+} from '../../shared/bills.ts'
 import { billDates, clamp, money, num } from '../format.ts'
 import { useVoltz } from '../session.tsx'
 import { css, HeroHeading, Kicker, LineItem, More, PanelHeading } from '../components/Atoms.tsx'
@@ -22,16 +31,22 @@ export function heatColour(index: number) {
 function BillAmount({ total }: { total: number }) {
   const [whole, pence] = money(total).split('.')
   return (
-    <strong>
-      {whole}
-      <small>.{pence}</small>
-    </strong>
+    <span className={'bill-amount' + (total >= 10000 ? ' large' : '')}>
+      <strong>
+        {whole}
+        <small>.{pence}</small>
+      </strong>
+      <span>{money(total / 12)}/month</span>
+    </span>
   )
 }
 
 export function BillSummary() {
   const { bill: b, open } = useVoltz()
-  const { past, projected, shown, year, historical } = b
+  const { past, projected, shown, year, historical, withGas } = b
+  const electricity = shown.electricity
+  const usage = b.electricity.usage
+  const surveyCost = surveyMonth(survey.latest.electricity + (withGas ? survey.latest.gas : 0))
   const difference = past ? (Math.round(projected.total * 100) - Math.round(past.total * 100)) / 100 : 0
   const rank = b.rows.findIndex((x) => x.region === b.region)
   const color = b.region === 'GB' ? 'var(--in)' : heatColour(rank)
@@ -40,10 +55,22 @@ export function BillSummary() {
       <div className="main-stat" id="household-estimate" tabIndex={-1}>
         <Kicker>{shown.name} rates</Kicker>
         <section className="hero">
-          <HeroHeading label="Home electricity bill" guide="bills" />
+          <HeroHeading
+            label={withGas ? 'Electricity + gas bill' : 'Home electricity bill'}
+            guide="bills"
+          />
           <p className="reading-context">
-            Estimate for <strong>one household</strong> using <strong>{num(b.usage)} kWh</strong> a
-            year.
+            {withGas ? (
+              <>
+                One home using <strong>{num(usage)} kWh</strong> of electricity and{' '}
+                <strong>{num(b.gas.usage)} kWh</strong> of gas a year.
+              </>
+            ) : (
+              <>
+                Estimate for <strong>one household</strong> using <strong>{num(usage)} kWh</strong> a
+                year. Electricity only.
+              </>
+            )}
           </p>
           <div
             className="bill-options"
@@ -96,57 +123,90 @@ export function BillSummary() {
             </div>
           )}
         </section>
+        <button className="survey-link" aria-haspopup="dialog" onClick={() => open('spending')}>
+          <span>
+            UK survey average
+            <small>
+              {withGas ? 'Electricity + gas' : 'Electricity'} · {survey.latest.short}
+            </small>
+          </span>
+          <b>
+            {money(surveyCost)}
+            <small>/mo</small>
+          </b>
+          <ChevronRight size={15} aria-hidden="true" />
+        </button>
       </div>
       <div className="bill-detail division">
         <PanelHeading>
           {historical ? 'Last 12 months' : b.current ? 'A year at today’s prices' : b.period + ' rates'}
         </PanelHeading>
         <div className="flow-bar">
-          <i style={{ width: (100 * shown.energy) / shown.total + '%' }} />
+          <i
+            style={{
+              width: (100 * (withGas ? electricity.total : electricity.energy)) / shown.total + '%',
+            }}
+          />
           <b />
         </div>
-        <LineItem
-          label="Electricity used"
-          note={
-            num(b.usage) +
-            ' kWh' +
-            (historical
-              ? b.usage > 0
-                ? ' · ' + ((shown.energy * 100) / b.usage).toFixed(2) + 'p on average'
-                : ''
-              : ' × ' + projected.unit.toFixed(2) + 'p')
-          }
-          value={money(shown.energy)}
-          colour="var(--in)"
-        />
-        <LineItem
-          label="Fixed daily charge"
-          note={
-            shown.days +
-            ' days' +
-            (historical
-              ? ' · ' + ((shown.fixed * 100) / shown.days).toFixed(2) + 'p on average'
-              : ' × ' + projected.standing.toFixed(2) + 'p')
-          }
-          value={money(shown.fixed)}
-          colour="var(--out)"
-        />
-        <LineItem label="Per month on average" value={money(shown.total / 12)} />
+        {shown.gas ? (
+          <>
+            <LineItem
+              label="Electricity"
+              note={money(electricity.total / 12) + '/mo incl. daily charge'}
+              value={money(electricity.total)}
+              colour="var(--in)"
+            />
+            <LineItem
+              label="Mains gas"
+              note={money(shown.gas.total / 12) + '/mo incl. daily charge'}
+              value={money(shown.gas.total)}
+              colour="var(--out)"
+            />
+          </>
+        ) : (
+          <>
+            <LineItem
+              label="Electricity used"
+              note={
+                num(usage) +
+                ' kWh' +
+                (historical
+                  ? usage > 0
+                    ? ' · ' + ((electricity.energy * 100) / usage).toFixed(2) + 'p on average'
+                    : ''
+                  : ' × ' + projected.electricity.unit.toFixed(2) + 'p')
+              }
+              value={money(electricity.energy)}
+              colour="var(--in)"
+            />
+            <LineItem
+              label="Fixed daily charge"
+              note={
+                electricity.days +
+                ' days' +
+                (historical
+                  ? ' · ' + ((electricity.fixed * 100) / electricity.days).toFixed(2) + 'p on average'
+                  : ' × ' + projected.electricity.standing.toFixed(2) + 'p')
+              }
+              value={money(electricity.fixed)}
+              colour="var(--out)"
+            />
+          </>
+        )}
       </div>
       <div className="bill-bottom">
         <p className="note">
-          {b.usage === 0
-            ? 'The daily charge still applies even when you use no electricity.'
-            : b.actual
-              ? 'Uses your kWh for each period and Ofgem’s capped Direct Debit rates.'
-              : past
-                ? 'We use Ofgem’s Direct Debit rates for each period and assume more use in winter.'
-                : 'Ofgem’s capped Direct Debit rates. Your tariff and usage may differ.'}
+          {usage === 0 || (withGas && !b.gas.usage)
+            ? 'A daily charge applies even if you use no ' + (usage === 0 ? 'electricity.' : 'gas.')
+            : 'Ofgem’s Direct Debit rates include network costs, levies, supplier costs and any VAT.'}
         </p>
-        <More onClick={() => open('bills')}>
+        <More onClick={() => open('rates')}>
           {past
-            ? 'See past rates and ' + (b.actual ? 'edit' : 'enter') + ' your kWh'
-            : 'How do prices vary by area?'}
+            ? 'See past rates and ' +
+              (b.electricity.actual || (withGas && b.gas.actual) ? 'edit' : 'enter') +
+              ' your kWh'
+            : 'See rates and charges'}
         </More>
       </div>
     </>
@@ -181,7 +241,7 @@ export function BillRanking() {
         Regions
       </PanelHeading>
       <div className="caption">
-        <span>Same home</span>
+        <span>{v.bill.withGas ? 'Power + gas' : 'Electricity'}</span>
         <span>
           {historical
             ? 'Last 12 months'
@@ -213,66 +273,83 @@ export function BillRanking() {
   )
 }
 
-export function BillControls() {
-  const v = useVoltz()
+function YearlyUse({ fuel }: { fuel: Fuel }) {
+  const { bill } = useVoltz()
+  const meter = bill[fuel]
   const [input, setInput] = useState<string>()
-  const max = maxUsage
+  const max = fuel === 'gas' ? maxGasUsage : maxUsage
   function enter(value: string) {
     setInput(value)
     if (value.trim() !== '' && Number.isFinite(Number(value)))
-      v.bill.setUsage(clamp(Math.round(Number(value)), 0, max))
+      meter.setUsage(clamp(Math.round(Number(value)), 0, max))
   }
+  return (
+    <span>
+      <input
+        id={fuel === 'gas' ? 'gas-kwh' : 'kwh'}
+        aria-label={fuel === 'gas' ? 'Yearly gas use in kWh' : 'Yearly electricity use in kWh'}
+        value={input ?? meter.usage}
+        inputMode="numeric"
+        type="number"
+        step={1}
+        min={0}
+        max={max}
+        onChange={(e) => enter(e.target.value)}
+        onBlur={() => setInput(undefined)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur()
+        }}
+      />
+      {fuel === 'gas' ? 'kWh/yr' : 'kWh'}
+    </span>
+  )
+}
+
+export function BillControls() {
+  const v = useVoltz()
+  const { electricity, withGas, setWithGas } = v.bill
   return (
     <section
       className="timeline bill-controls"
-      aria-label="Electricity cost inputs"
+      aria-label="Household energy cost inputs"
       onPointerDownCapture={v.interrupt}
       onKeyDownCapture={v.interrupt}
     >
       <div className="usage-entry">
         <label htmlFor="kwh" className="kicker">
-          Yearly use
+          Electricity / yr
         </label>
-        <span>
-          <input
-            id="kwh"
-            value={input ?? v.bill.usage}
-            inputMode="numeric"
-            type="number"
-            step={1}
-            min={0}
-            max={max}
-            onChange={(e) => enter(e.target.value)}
-            onBlur={() => setInput(undefined)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') e.currentTarget.blur()
-            }}
-          />
-          kWh
-        </span>
+        <YearlyUse fuel="electricity" />
       </div>
       <div className="slider-block">
         <input
           type="range"
           min={0}
-          max={max}
+          max={maxUsage}
           step={1}
-          value={v.bill.usage}
+          value={electricity.usage}
           aria-label="Annual electricity use in kWh"
-          onChange={(e) => v.bill.setUsage(Number(e.target.value))}
-          style={css({ '--percent': (v.bill.usage / max) * 100 + '%' })}
+          onChange={(e) => electricity.setUsage(Number(e.target.value))}
+          style={css({ '--percent': (electricity.usage / maxUsage) * 100 + '%' })}
         />
         <div className="caption">
           {[0, 2500, 5000, 7500, 10000, 12500, 15000].map((n) => (
             <button
-              className={n === v.bill.usage ? 'selected' : ''}
+              className={n === electricity.usage ? 'selected' : ''}
               key={n}
-              onClick={() => v.bill.setUsage(n)}
+              onClick={() => electricity.setUsage(n)}
             >
               {num(n)}
             </button>
           ))}
         </div>
+      </div>
+      <div className="usage-entry gas-entry">
+        <label>
+          <input type="checkbox" checked={withGas} onChange={(e) => setWithGas(e.target.checked)} />{' '}
+          Include mains gas
+        </label>
+        {withGas ? <YearlyUse fuel="gas" /> : <small>No gas charges</small>}
       </div>
       <div className="period-picker">
         <Kicker>Compare a year at</Kicker>

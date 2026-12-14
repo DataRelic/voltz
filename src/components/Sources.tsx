@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { stationAttributions, stationSources } from '../../shared/stations.ts'
-import { usageSource } from '../../shared/bills.ts'
+import { survey, typicalUsageSource, usageSource } from '../../shared/bills.ts'
 import { priceCaps } from '../../shared/caps.ts'
 import { benchmarkSource } from '../../shared/benchmark.ts'
 import { references } from '../../shared/evidence.ts'
@@ -173,12 +173,21 @@ export function Sources() {
       <Outside href={benchmarkSource}>NESO monthly balancing report</Outside>
       <Outside href="https://www.smard.de/en/">Bundesnetzagentur · SMARD</Outside>
       <p>
-        Bills compares the same household over the last 12 complete months and at one quarter’s prices
-        held for a year. We apply Ofgem’s single-rate Direct Debit prices, including VAT, to each day
-        and the electricity used in each period. The default split assumes 60% of use in October to
-        March. You can enter your own kWh for each period. Map boundaries are approximate.
+        Bills compares one household at Ofgem’s capped Direct Debit rates. We use a single electricity
+        rate all day, plus optional mains gas. Each fuel has its own unit price and daily standing
+        charge, including any VAT. For the last 12 complete months and the previous year, we assume 60%
+        of electricity and 70% of gas use falls between October and March. You can enter kWh for each
+        period instead. Regional boundaries are approximate.
       </p>
-      <Outside href={usageSource}>DESNZ · Seasonal household electricity use</Outside>
+      <Outside href={typicalUsageSource}>Ofgem · Typical household consumption</Outside>
+      <Outside href={usageSource}>DESNZ · Seasonal household electricity and gas use</Outside>
+      <p>
+        The UK spending comparison uses mean weekly expenditure across all households from the ONS
+        Living Costs and Food Survey. It includes Northern Ireland. We convert weeks to a monthly
+        average using 52 weeks per year.
+      </p>
+      <Outside href={survey.source}>ONS · Family spending, workbook 1, table A1</Outside>
+      <p>Ofgem’s regional tables list gas on page 1 and single-rate electricity on page 4.</p>
       <Outside href="https://www.gov.uk/guidance/vat-on-fuel-and-power-notice-70119">
         HMRC · Electricity VAT
       </Outside>

@@ -500,7 +500,8 @@ async function historicalBills() {
   assert.match(await past.innerText(), /Last 12 months[\s\S]*14 Dec 25 – 13 Dec 26[\s\S]*£863.21/)
   assert.match(await annual.innerText(), /At today’s prices[\s\S]*£858.13/)
   assert.match(await p.locator('.bill-delta').innerText(), /£5.08 less/)
-  assert.match(await p.locator('.bill-detail').innerText(), /£659.02[\s\S]*£204.19[\s\S]*£71.93/)
+  assert.match(await p.locator('.bill-detail').innerText(), /£659.02[\s\S]*£204.19/)
+  assert.match(await past.innerText(), /£71.93\/month/)
   const north = p.locator('.bill-row').filter({ hasText: 'Northern Scotland' })
   const pin = p.locator('.region-label').filter({ hasText: 'N Scotland' })
   assert.match(await north.innerText(), /£881/)
@@ -582,6 +583,7 @@ async function historicalBills() {
     money(pastBill('_P', 2900, year, figures).total),
   )
   await p.locator('.figure-help').click()
+  await button(guide, 'Rates & usage').click()
   await button(guide, 'Edit my kWh').click()
   assert.equal(await inputs.first().inputValue(), '280')
   await inputs.nth(1).fill('900')
@@ -620,6 +622,106 @@ async function historicalBills() {
   console.info('Past rates, regional map, custom kWh and price changes passed')
 }
 
+async function householdBills() {
+  const p = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+  guard(p)
+  await p.clock.setFixedTime(new Date('2026-12-14T10:00Z'))
+  await p.goto(new URL('#bills', base).href)
+  const guide = p.locator('dialog')
+  const past = p.locator('.bill-past')
+  const projection = p.locator('.bill-projection')
+  const gas = p.getByRole('checkbox', { name: 'Include mains gas' })
+  const spending = p.locator('.survey-link')
+  await past.waitFor()
+  await p.evaluate(() => document.fonts.ready)
+  assert.ok(!(await gas.isChecked()))
+  assert.match(await spending.innerText(), /£86.67/)
+  await spending.click()
+  assert.match(await guide.innerText(), /£20.00 a week[\s\S]*£86.67 a month[\s\S]*£1,040 a year/)
+  assert.match(await guide.innerText(), /£147.77[\s\S]*£61.10[\s\S]*£166.83[\s\S]*£93.17/)
+  assert.match(await guide.innerText(), /Northern Ireland[\s\S]*no mains gas/)
+  assert.ok(await guide.locator('a[href*="ons.gov.uk"]').count())
+  await button(guide, 'Your estimate').click()
+  assert.match(await guide.innerText(), /£846.95[\s\S]*£863.21[\s\S]*£858.13[\s\S]*£16.26 more/)
+  assert.match(await guide.innerText(), /standing charge[\s\S]*VAT[\s\S]*gas power station/i)
+  await close(p)
+  await gas.check()
+  const gasUse = p.locator('#gas-kwh')
+  assert.equal(await gasUse.inputValue(), '9500')
+  assert.match(await spending.innerText(), /£147.77/)
+  assert.match(await past.innerText(), /£1,597.88[\s\S]*£133.16\/month/)
+  assert.match(await projection.innerText(), /£1,723.61[\s\S]*£143.63\/month/)
+  assert.match(
+    await p.locator('.bill-detail').innerText(),
+    /Electricity[\s\S]*£863.21[\s\S]*Mains gas[\s\S]*£734.67/,
+  )
+  await layout(p)
+  await p.locator('.bill-bottom button').click()
+  await button(guide, 'Mains gas').click()
+  assert.match(await guide.innerText(), /7.97p\/kWh \+ 29.68p\/day/)
+  await button(guide, 'Enter my kWh for each period').click()
+  assert.match(await guide.innerText(), /cubic metres/)
+  const entries = guide.locator('.bill-editor input')
+  const quantities = [600, 3400, 2100, 1400, 3000]
+  for (const [i, n] of quantities.entries()) await entries.nth(i).fill(String(n))
+  await button(guide, 'Apply my usage').click()
+  await close(p)
+  assert.equal(await gasUse.inputValue(), '10500')
+  const year = billYear('2026-12-14')!
+  assert.equal(
+    await past.locator('strong').innerText(),
+    money(pastBill('GB', 2500, year).total + pastBill('GB', 10500, year, quantities, 'gas').total),
+  )
+  await gas.uncheck()
+  assert.equal(await past.locator('strong').innerText(), '£863.21')
+  await gas.check()
+  assert.equal(await gasUse.inputValue(), '10500')
+  await gasUse.fill('0')
+  assert.match(await p.locator('.bill-bottom').innerText(), /daily charge/)
+  assert.equal(
+    await projection.locator('strong').innerText(),
+    money(annualBill('GB', 2500, 0).total + annualBill('GB', 0, 0, 'gas').total),
+  )
+  await gasUse.fill('60000')
+  await p.locator('#kwh').fill('15000')
+  await button(p, quarters[1].label).click()
+  await p.locator('.bill-row').filter({ hasText: 'N Wales & Merseyside' }).click()
+  for (const [width, height] of [
+    [961, 700],
+    [681, 880],
+    [320, 675],
+  ]) {
+    await p.setViewportSize({ width, height })
+    await p.evaluate(
+      () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+    )
+    await layout(p)
+  }
+  await spending.click()
+  for (const name of ['UK spending', 'Your estimate', 'Rates & usage', 'Mains gas']) {
+    await button(guide, name).click()
+    assert.ok(await guide.evaluate((el) => el.scrollWidth <= el.clientWidth), name + ' guide width')
+  }
+  await close(p)
+  await scene(p, 'Costs')
+  const link = p.locator('.household-rate')
+  const home = annualBill('_D', 15000, 0)
+  assert.ok((await link.innerText()).includes(money(home.total / 12)))
+  assert.ok((await link.innerText()).includes(home.unit.toFixed(2) + 'p/kWh'))
+  await link.click()
+  assert.ok(!(await gas.isChecked()))
+  assert.equal(await projection.locator('strong').innerText(), money(home.total))
+  assert.equal(await projection.getAttribute('aria-pressed'), 'true')
+  await p.clock.setFixedTime(new Date('2027-04-02T00:01Z'))
+  await p.reload()
+  await scene(p, 'Costs')
+  assert.equal(await link.count(), 0, 'Expired prices must not be presented as current')
+  await p.close()
+  console.info(
+    'UK spending, yearly comparisons, domestic gas and wholesale to home tariff links passed',
+  )
+}
+
 async function readings() {
   const p = await browser.newPage({ viewport: { width: 961, height: 700 }, reducedMotion: 'reduce' })
   guard(p)
@@ -642,7 +744,8 @@ async function readings() {
   assert.match(await headline.innerText(), /£858/)
   assert.match(await headline.innerText(), /one household/)
   assert.match(await headline.innerText(), /2,500 kWh/)
-  assert.match(await p.locator('.bill-detail').innerText(), /£658.00[\s\S]*£200.13[\s\S]*£71.51/)
+  assert.match(await p.locator('.bill-detail').innerText(), /£658.00[\s\S]*£200.13/)
+  assert.match(await p.locator('.bill-projection').innerText(), /£71.51\/month/)
   assert.match(await p.locator('.stamp').innerText(), /Oct.*Dec 2026/)
   await layout(p)
   await guide.click()
@@ -764,6 +867,7 @@ async function resilience() {
 }
 try {
   await historicalBills()
+  await householdBills()
   await readings()
   await explainer()
   await main()

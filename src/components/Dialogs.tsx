@@ -39,7 +39,9 @@ const titles: Record<NonNullable<Dialog>, string> = {
   cables: 'Power cables linking Britain to its neighbours',
   trade: 'What is the electricity worth?',
   balances: 'Balancing costs',
-  bills: 'Your electricity bill estimate',
+  bills: 'What do I pay at home?',
+  rates: 'What do I pay at home?',
+  spending: 'What do I pay at home?',
 }
 
 export function Dialogs() {
@@ -63,6 +65,8 @@ export function Dialogs() {
     trade: Trade,
     balances: Balances,
     bills: Bills,
+    rates: Bills,
+    spending: Bills,
     power: PowerGuide,
   }[v.dialog]
   const close = () => {
@@ -73,7 +77,10 @@ export function Dialogs() {
     <dialog
       ref={ref}
       aria-labelledby="modal-heading"
-      className={'scroll-area' + (v.dialog === 'why' ? ' explainer' : '')}
+      className={
+        'scroll-area' +
+        (v.dialog === 'why' ? ' explainer' : Component === Bills ? ' household-guide' : '')
+      }
       onCancel={(e) => {
         e.preventDefault()
         close()
@@ -553,12 +560,39 @@ function Trade() {
   const { imported, exported } = linkTotals(history)
   return (
     <>
-      <h3>The price suppliers see</h3>
+      <h3>What does electricity cost at home?</h3>
+      {v.bill.retail && (
+        <>
+          <p>
+            At today’s {v.bill.retail.name} capped Direct Debit rates, electricity costs{' '}
+            <b>{v.bill.retail.unit.toFixed(2)}p per kWh</b> plus{' '}
+            <b>{v.bill.retail.standing.toFixed(2)}p a day</b>. For a home using {num(v.bill.retail.kwh)}{' '}
+            kWh a year, that works out at <b>{money(v.bill.retail.total / 12)} a month</b> if rates stay
+            the same. Gas used at home is separate.
+          </p>
+          <More
+            onClick={() => {
+              v.bill.showElectricityToday()
+              v.select('Bills')
+            }}
+          >
+            Calculate my home electricity bill
+          </More>
+        </>
+      )}
+      <h3>What does the wholesale price tell me?</h3>
       <p>
-        Suppliers buy power on the wholesale market. We use a short-term trading price called the APX GB
-        index. It changes every half hour. A household bill also covers the wires, the supplier’s costs
-        and other charges.
+        We show the APX GB index, a price for electricity traded for delivery in a particular half hour.
+        Suppliers buy much of their energy in advance at different prices. A gas power station can set
+        the wholesale price when its output is needed. A change in gas prices can take months to affect
+        your electricity tariff.
       </p>
+      <p>
+        The price you pay also covers networks, government schemes, supplier costs and any VAT. You
+        can’t work out a supplier’s profit by subtracting this half hour’s price from your home rate.
+      </p>
+      <More onClick={() => v.explain('Your bill')}>Where does the money go?</More>
+      <h3>How to read wholesale prices</h3>
       <p>
         One megawatt-hour (MWh) is 1,000 kilowatt-hours (kWh). Divide pounds per MWh by ten to get pence
         per kWh. For example, £100 per MWh means 10p for one unit on your meter.

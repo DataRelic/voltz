@@ -271,6 +271,7 @@ const anchors: Record<string, [number, number, 'l' | 'r', number, string]> = {
 export function RegionLayer({ view }: { view: View }) {
   const v = useVoltz()
   const { rows, historical, label: priceLabel } = v.bill
+  const fuel = v.bill.withGas ? 'electricity and mains gas' : 'electricity'
   const period = historical ? 'over the last 12 months' : 'per year at ' + priceLabel
   const [hover, setHover] = useState<string>()
   const marked = hover ?? v.bill.region
@@ -301,7 +302,7 @@ export function RegionLayer({ view }: { view: View }) {
               onPointerLeave={() => setHover(undefined)}
               onClick={() => v.bill.setRegion(b.region)}
             >
-              <title>{b.name + ' · ' + money(b.total, 0) + ' per household ' + period}</title>
+              <title>{b.name + ' · ' + money(b.total, 0) + ' for ' + fuel + ' ' + period}</title>
             </path>
           ))}
         </g>
@@ -333,7 +334,7 @@ export function RegionLayer({ view }: { view: View }) {
           <button
             key={b.region}
             style={{ left: b.tx, top: b.top, ...css({ '--accent': b.color }) }}
-            title={b.name + ' · ' + money(b.total) + ' ' + period}
+            title={b.name + ' · ' + money(b.total) + ' for ' + fuel + ' ' + period}
             className={'chart-label region-label' + (b.selected ? ' pinned' : '')}
             onPointerEnter={() => setHover(b.region)}
             onPointerLeave={() => setHover(undefined)}

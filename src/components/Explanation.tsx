@@ -322,13 +322,13 @@ function BillChapter() {
     <>
       <h3>Where does the money go?</h3>
       <p>
-        Suppliers buy electricity in advance, so a cheap hour can take months to affect your bill. Even
-        on a windy day, a gas plant can set the trading price if the grid needs its power to meet
-        demand.
+        When a gas power station is needed to meet demand, it can set the wholesale price of
+        electricity. Higher gas prices can then raise the cost of electricity even for a home with no
+        gas supply. Suppliers buy ahead, so changes can take months to reach a household tariff.
       </p>
       <div className="why-block">
         <div className="why-heading">
-          <Kicker>One home · 2,500 kWh a year</Kicker>
+          <Kicker>Electricity · 2,500 kWh a year</Kicker>
           <label className="why-select">
             <select
               aria-label="Bill breakdown area"
@@ -347,8 +347,14 @@ function BillChapter() {
         <p>
           Each figure holds that period’s prices steady for a year. On Bills, choose{' '}
           <b>Last 12 months</b> to include price changes.
-          {v.bill.usage !== 2500 && (
-            <> This example uses 2,500 kWh. Your calculator is set to {num(v.bill.usage)} kWh.</>
+          {v.bill.electricity.usage !== 2500 && (
+            <>
+              {' '}
+              This example uses 2,500 kWh. Your calculator is set to {num(
+                v.bill.electricity.usage,
+              )}{' '}
+              kWh.
+            </>
           )}
         </p>
         <div className="bill-stacks">
