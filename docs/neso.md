@@ -1,13 +1,16 @@
 # NESO data in Voltz
 
-| Series | Suggested label | Polling |
-| --- | --- | --- |
-| `fetchTransfers()` | Scotland → England & Wales transfer (MW) | Daily after 08:30 UTC |
-| `fetchCurtailment()` | Recorded wind reductions (MW) | Daily. Check after the morning update and retry later if the publication is delayed. |
-| `fetchBalancingCosts()` | GB published balancing cost categories (£) | Check once per day for the weekly release. |
-| `fetchThermalConstraintCosts()` | Thermal constraint costs at selected boundaries (£) | Check once per day for the weekly release. |
+The [NESO collector](../server/neso.ts) downloads CSV files from `api.neso.energy`, verifies each header and validates the dates and numeric fields. The [scheduler](../server/feeds.ts) refreshes the five feeds independently. A new check can return the same published day.
 
-The two cost feeds can be polled independently and combined under the `CostData` fields `gbBalancing` and `thermalConstraints`. `fetchCosts()` supplies both for callers that require the complete pair. Each download has a 30-second timeout, including reading the body. The annual feeds check NESO CKAN metadata with an 8-second timeout and fall back to pinned 2026/27 and 2025/26 downloads. The previous year's data is included when the requested window crosses the 1 April financial-year boundary.
+| Snapshot key | What it contains | Server checks |
+| --- | --- | --- |
+| `transfers` | Scottish border flow and national demand, MW | Every 6 hours and at 08:36 UTC |
+| `curtailment` | Recorded wind reductions, MW | Every 12 hours and at 08:40 UTC |
+| `balancing` | Six published GB balancing cost categories, £ | Every 12 hours |
+| `network` | Nationwide constraint breakdown including thermal limits, £ | Every 12 hours |
+| `constraints` | Thermal costs at six named boundaries, £ | Every 12 hours |
+
+The cost reports generally update weekly. Each download has a 30-second timeout, including reading the body. The annual feeds check NESO CKAN metadata with an 8-second timeout and fall back to pinned 2026/27 and 2025/26 downloads. The previous year's data is included when the requested window crosses the 1 April financial-year boundary.
 
 ## Transfers and demand
 
@@ -23,8 +26,8 @@ Coverage is wind balancing mechanism units used in NESO's incentive forecasts. T
 
 ## Costs
 
-- `gbBalancing` is the sum of six GBP columns from NESO's half-hourly Daily Balancing Costs resource, aggregated over complete GB settlement days. The columns are Energy Imbalance, Frequency Control, Positive Reserve, Constraints, Negative Reserve and Other. Energy imbalance and other items can contribute signed values. The reported subtotal for October 2026 is about £678.0m, while NESO's reconciled monthly report gives £745.1m. Use the subtotal label and keep monthly report figures distinct. The data measures balancing cost components in pounds, distinct from BSUoS tariff rates and charge recovery. [Daily Balancing Costs data dictionary](https://www.neso.energy/data-portal/daily-balancing-costs-balancing-services-use-system/daily_balancing_costs_2026-2027) · [October monthly report](https://www.neso.energy/document/391496/download#page=14) · [October BSUoS outturn](https://www.neso.energy/document/390226/download#page=2)
-- `thermalConstraints` contains NESO's daily outturn in pounds at six selected boundaries, currently ESTEX, SSHARN, SCOTEX, SSE-SP, SEIMP and SWALEX. It covers a subset of GB thermal constraint costs and reflects constraint management spend at each boundary. No direct wind compensation series is present. NESO publishes separate nationwide constraint breakdown data. [Thermal Constraint Costs](https://www.neso.energy/data-portal/thermal-constraint-costs) · [Constraint Breakdown Costs and Volume](https://www.neso.energy/data-portal/constraint-breakdown)
+- `balancing` is the sum of six GBP columns from NESO's half-hourly Daily Balancing Costs resource, aggregated over complete GB settlement days. The columns are Energy Imbalance, Frequency Control, Positive Reserve, Constraints, Negative Reserve and Other. Energy imbalance and other items can contribute signed values. The reported subtotal for October 2026 is about £678.0m, while NESO's reconciled monthly report gives £745.1m. Use the subtotal label and keep monthly report figures distinct. The data measures balancing cost components in pounds, distinct from BSUoS tariff rates and charge recovery. [Daily Balancing Costs data dictionary](https://www.neso.energy/data-portal/daily-balancing-costs-balancing-services-use-system/daily_balancing_costs_2026-2027) · [October monthly report](https://www.neso.energy/document/391496/download#page=14) · [October BSUoS outturn](https://www.neso.energy/document/390226/download#page=2)
+- `constraints` contains NESO's daily outturn in pounds at six selected boundaries, currently ESTEX, SSHARN, SCOTEX, SSE-SP, SEIMP and SWALEX. It covers a subset of GB thermal constraint costs and reflects constraint management spend at each boundary. No direct wind compensation series is present. NESO publishes separate nationwide constraint breakdown data. [Thermal Constraint Costs](https://www.neso.energy/data-portal/thermal-constraint-costs) · [Constraint Breakdown Costs and Volume](https://www.neso.energy/data-portal/constraint-breakdown)
 
 Each cost feed returns a 30-settlement-date window ending at its latest published date. Missing days or boundaries stay absent and published zeroes are retained. The latest published dates may differ from one another and from the dates on the power feeds.
 

@@ -4,6 +4,8 @@ Voltz covers England, Scotland and Wales. Northern Ireland appears as a connecte
 
 ## Update intervals
 
+[The scheduler](../server/feeds.ts) sets these intervals. [The runtime guide](running.md#check-the-service) explains the health check and cached snapshot. See the [Elexon](grid.md) and [NESO](neso.md) notes for individual endpoints.
+
 | Feed | Server checks | Meaning |
 | --- | --- | --- |
 | Grid | 90 seconds | Elexon five-minute fuel and cable averages, with an overlapping refresh and regular full backfill |
@@ -22,6 +24,15 @@ Data timestamps denote the **start** of intervals. Frequency uses measurement ti
 
 ## Markets and consumption
 
+[The context collector](../server/context.ts) fetches public JSON over HTTPS. The four source endpoints are listed below. The server validates timestamps, coverage and units before replacing the cached results.
+
+| Snapshot key | Endpoint | What to check |
+| --- | --- | --- |
+| `solar` | `api.pvlive.uk/pvlive/api/v4/gsp/0` | National generation is an estimate. A solar interval can end later than its displayed start time. |
+| `regions` | `api.carbonintensity.org.uk/regional/intensity` | The mix describes consumption, including electricity generated elsewhere. |
+| `wind` | `api.open-meteo.com/v1/forecast` | The map interpolates modelled weather between points. |
+| `FR`, `BE`, `NL`, `DK1`, `NO2` | `api.energy-charts.info/v2/price` | Compare currencies and delivery intervals before comparing prices. |
+
 [GB cables and nameplate ratings](https://www.ofgem.gov.uk/sites/default/files/2026-01/State-of-the-Market-Energy-Infrastructure-Highlights-January-2026.pdf#page=25) use schematic paths. Rated capacity is a reference. Outages and operational limits can reduce availability. An arrow indicates the direction of metered power for the interval. Its animation is illustrative.
 
 For each matched price and flow interval, MW divided by 12 gives MWh. We multiply each cable’s energy by the APX GB index in £/MWh. Gross import and export estimates are separate. A second calculation values observed national demand in MWh, calculated as MW times half an hour, at the same index. The latest demand half hour can lag the latest trading or power interval. These values overlap and exclude missing half hours. They describe electricity at a reference price. Actual contracted payments, profits, retail charges and government spending cannot be inferred from them.
@@ -38,7 +49,7 @@ The [National Audit Office’s September 2026 findings](https://www.nao.org.uk/p
 
 ## Station plans
 
-Elexon’s [Balancing Mechanism market view](https://bmrs.elexon.co.uk/balancing-mechanism-market-view) provides Final Physical Notifications. These are plans at gate closure. The later metered B1610 series is published several days after delivery. Balancing instructions, outages, pumping, on-site consumption and other events can change actual output.
+[The plan collector](../server/plans.ts) reads the Elexon Insights endpoint `/balancing/physical/all`. Elexon’s [Balancing Mechanism market view](https://bmrs.elexon.co.uk/balancing-mechanism-market-view) provides Final Physical Notifications. These are plans at gate closure. The later metered B1610 series is published several days after delivery. Balancing instructions, outages, pumping, on-site consumption and other events can change actual output.
 
 `shared/units.ts` matches selected atlas site IDs to specific generation IDs in [Elexon’s BM unit register](https://data.elexon.co.uk/bmrs/api/v1/reference/bmunits/all). A common prefix can also cover batteries or demand units, so a prefix never automatically opts a unit into a plan. The initial allow-list has 57 stations. The server integrates each pair of MW levels by elapsed time and sums only full half-hour traces for every listed unit. Incomplete and overlapping plans are omitted. Negative plans are shown as draw. A plan history accumulates from deployment and expires after 26 hours.
 
