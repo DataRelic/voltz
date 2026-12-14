@@ -3,6 +3,7 @@
 **
 !package.json
 !package-lock.json
+!LICENSE
 !index.html
 !vite.config.ts
 !tsconfig.json
@@ -14,8 +15,12 @@
 !shared/*.json
 !tests/*.ts
 !scripts/*.ts
+!scripts/notices.mjs
 !public/voltz.svg
 !public/LICENSES.txt
+!public/about.html
+!public/voltz-preview.png
 !public/data/atlas.webp
 !public/data/regions.json
+!public/data/history.json
 !public/data/stations.json

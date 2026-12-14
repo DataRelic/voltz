@@ -89,6 +89,12 @@ export function annualBill(region: string, usage: number, quarter: number, fuel:
   return cost(region, usage, 365, quarters[quarter][fuel])
 }
 
+export function electricityAtMonthRates(month: string) {
+  const day = month + '-01'
+  const quarter = priceCaps.find((q) => q.start <= day && q.end >= day)
+  return quarter ? cost('GB', typicalUsage.electricity, 365, quarter.electricity).total : null
+}
+
 // DESNZ quarterly use is 1,020 / 680 / 680 / 1,020 kWh for standard
 // electricity and 4,480 / 2,240 / 1,120 / 3,360 kWh for domestic gas.
 // Scale those proportions to the chosen home. Split a season straddling
