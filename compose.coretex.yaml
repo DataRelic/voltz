@@ -1,0 +1,7 @@
+# The private deployment script supplies the image tag and both file paths.
+services:
+  web:
+    image: ${VOLTZ_IMAGE:?use the deploy script}
+    env_file:
+      - ${CORETEX_SECRETS_FILE:?missing Coretex settings}
+      - ${CORETEX_APP_SECRETS_FILE:?missing Coretex settings}

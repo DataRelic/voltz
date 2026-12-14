@@ -1,0 +1,51 @@
+import { mkdir, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { chromium } from 'playwright-core'
+import type { Snapshot } from '../shared/snapshot.ts'
+
+// Capture the interface against a single real snapshot. This keeps the grid
+// and price readings consistent even if a feed refreshes during the run.
+const base = new URL(process.argv[2] ?? 'http://127.0.0.1:5173/')
+const directory = process.env.VOLTZ_SCREENSHOTS || 'docs/images'
+const response = await fetch(new URL('/api/snapshot', base))
+if (!response.ok) throw new Error('Cannot read the app snapshot. HTTP ' + response.status)
+const snapshot: Snapshot = await response.json()
+const { feeds } = snapshot
+if (!feeds.grid?.data.length || !feeds.wind || !feeds.market?.data.price.length || !feeds.regions)
+  throw new Error('Wait for grid, wind, price and regional data, then try again.')
+const screens = {
+  generation: '.station-row',
+  flows: '.country-label.no',
+  wind: '.wind-label',
+  demand: '.district-label',
+  bills: '.bill-row',
+}
+const images = new Map<string, Buffer>()
+const browser = await chromium.launch()
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    deviceScaleFactor: 1,
+    locale: 'en-GB',
+    timezoneId: 'Europe/London',
+  })
+  page.setDefaultTimeout(12000)
+  await page.route('**/api/snapshot', (route) => route.fulfill({ json: snapshot }))
+  for (const [view, selector] of Object.entries(screens)) {
+    await page.goto(new URL('#' + view, base).href)
+    await page.locator(selector).first().waitFor()
+    if (view === 'bills') await page.getByLabel('Include mains gas').check()
+    await page.mouse.move(0, 0)
+    await page.locator('.earth img').evaluate((img: HTMLImageElement) => img.decode())
+    await page.evaluate(() => document.fonts.ready)
+    // Let the map transitions finish and the wind trails fill the canvas.
+    await page.waitForTimeout(view === 'wind' ? 2000 : 650)
+    images.set(view, await page.screenshot({ type: 'png' }))
+    console.info('Captured', view)
+  }
+} finally {
+  await browser.close()
+}
+await mkdir(directory, { recursive: true })
+for (const [view, buffer] of images) await writeFile(path.join(directory, view + '.png'), buffer)
+console.info('Grid interval', feeds.grid.data.at(-1)?.time, '·', directory)

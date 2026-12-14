@@ -1,11 +1,38 @@
+# Dependencies, builds and local tools
 node_modules/
 dist/
+*.tsbuildinfo
+.cache/
+.vite/
+.venv/
+__pycache__/
+*.py[cod]
+
+# Server state and private settings
+/.voltz/
+/readings/
 .env
 .env.*
+!.env.example
+.npmrc
+*.key
+*.pem
+*.p12
+compose.override.yml
+compose.override.yaml
+
+# Reports and local captures. Curated examples live in docs/images.
 *.log
-.cache/
+coverage/
 playwright-report/
 test-results/
-coverage/
-*.tsbuildinfo
+/screenshots/
+blob-report/
+
+# Editor and OS files
+.idea/
+.vscode/
+*.swp
+*~
 .DS_Store
+Thumbs.db

@@ -1,9 +1,21 @@
-node_modules
-.git
-dist
-.env
-.env.*
-*.log
-.cache
-test-results
-coverage
+# Only send the inputs copied by the Dockerfile. Excludes Git history, local
+# credentials, provider downloads, output directories and README screenshots.
+**
+!package.json
+!package-lock.json
+!index.html
+!vite.config.ts
+!tsconfig.json
+!src/**/*.ts
+!src/**/*.tsx
+!src/**/*.css
+!server/*.ts
+!shared/*.ts
+!shared/*.json
+!tests/*.ts
+!scripts/*.ts
+!public/voltz.svg
+!public/LICENSES.txt
+!public/data/atlas.webp
+!public/data/regions.json
+!public/data/stations.json
