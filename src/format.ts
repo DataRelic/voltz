@@ -10,6 +10,27 @@ const dayFormat = new Intl.DateTimeFormat('en-GB', {
   month: 'short',
   timeZone: 'Europe/London',
 })
+const shortDate = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: '2-digit',
+  timeZone: 'Europe/London',
+})
+const fullDate = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'Europe/London',
+})
+export const billDates = (start: string, end: string, compact = false) => {
+  const format = compact ? shortDate : fullDate
+  const from = format.format(new Date(start))
+  if (start === end) return from
+  if (compact || start.slice(0, 4) !== end.slice(0, 4))
+    return from + ' – ' + format.format(new Date(end))
+  const first = start.slice(5, 7) === end.slice(5, 7) ? Number(start.slice(-2)) : gbDay(start)
+  return first + ' – ' + format.format(new Date(end))
+}
 const zoneFormat = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/London',
   timeZoneName: 'short',

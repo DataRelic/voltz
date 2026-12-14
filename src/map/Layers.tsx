@@ -9,7 +9,7 @@ import { css } from '../components/Atoms.tsx'
 import { clamp, clockDirection, money, unitPower } from '../format.ts'
 import { names } from '../../shared/bills.ts'
 import { carbonColour } from '../scenes/Demand.tsx'
-import { billRows, heatColour } from '../scenes/Bills.tsx'
+import { heatColour } from '../scenes/Bills.tsx'
 import { locate, type View } from './camera.ts'
 import { paintWind } from './wind.ts'
 
@@ -270,9 +270,10 @@ const anchors: Record<string, [number, number, 'l' | 'r', number, string]> = {
 
 export function RegionLayer({ view }: { view: View }) {
   const v = useVoltz()
-  const rows = billRows(v.usage, v.quarter)
+  const { rows, historical, label: priceLabel } = v.bill
+  const period = historical ? 'over the last 12 months' : 'per year at ' + priceLabel
   const [hover, setHover] = useState<string>()
-  const marked = hover ?? v.region
+  const marked = hover ?? v.bill.region
   const label = rows.find((b) => b.region === marked)
   const labels = view.width > 535 && view.height > 600 && view.zoom <= 1.05 && v.showPlaces
   const details = rows.map((r, i) => {
@@ -298,9 +299,9 @@ export function RegionLayer({ view }: { view: View }) {
               fillRule="evenodd"
               onPointerEnter={() => setHover(b.region)}
               onPointerLeave={() => setHover(undefined)}
-              onClick={() => v.setRegion(b.region)}
+              onClick={() => v.bill.setRegion(b.region)}
             >
-              <title>{b.name + ' · ' + money(b.total, 0) + ' per household per year'}</title>
+              <title>{b.name + ' · ' + money(b.total, 0) + ' per household ' + period}</title>
             </path>
           ))}
         </g>
@@ -332,10 +333,11 @@ export function RegionLayer({ view }: { view: View }) {
           <button
             key={b.region}
             style={{ left: b.tx, top: b.top, ...css({ '--accent': b.color }) }}
+            title={b.name + ' · ' + money(b.total) + ' ' + period}
             className={'chart-label region-label' + (b.selected ? ' pinned' : '')}
             onPointerEnter={() => setHover(b.region)}
             onPointerLeave={() => setHover(undefined)}
-            onClick={() => v.setRegion(b.region)}
+            onClick={() => v.bill.setRegion(b.region)}
           >
             <span>{b.short}</span>
             <b>
@@ -346,7 +348,7 @@ export function RegionLayer({ view }: { view: View }) {
         ))}
       {!labels && !label && (
         <div className="bill-key">
-          <span>Yearly home bill</span>
+          <span>{historical ? 'Last 12 months' : 'Year at ' + priceLabel}</span>
           <div className="bill-ranks" aria-hidden="true">
             {rows.map((r, i) => (
               <i key={r.region} style={{ background: heatColour(rows.length - 1 - i) }} />
@@ -361,7 +363,8 @@ export function RegionLayer({ view }: { view: View }) {
       {!labels && label && (
         <div className="region-hover">
           <MapPin size={14} />
-          {label.name} · {money(label.total, 0)}/yr
+          {label.name} · {money(label.total, 0)}
+          {historical ? ' last 12 months' : '/yr'}
         </div>
       )}
     </>

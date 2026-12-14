@@ -1,13 +1,10 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, ExternalLink } from 'lucide-react'
-import { annualBill, names, quarters, regions } from '../../shared/bills.ts'
-import { clamp, money, num } from '../format.ts'
+import { ArrowDown, ArrowUp } from 'lucide-react'
+import { maxUsage, names, quarters, regions } from '../../shared/bills.ts'
+import { billDates, clamp, money, num } from '../format.ts'
 import { useVoltz } from '../session.tsx'
-import { css, Hero, Kicker, LineItem, More, PanelHeading } from '../components/Atoms.tsx'
+import { css, HeroHeading, Kicker, LineItem, More, PanelHeading } from '../components/Atoms.tsx'
 
-export function billRows(kwh: number, quarter: number) {
-  return regions.map((r) => annualBill(r, kwh, quarter)).sort((a, b) => b.total - a.total)
-}
 export function heatColour(index: number) {
   const stops = [
     [251, 155, 97],
@@ -22,79 +19,135 @@ export function heatColour(index: number) {
     'rgb(' + stops[i].map((s, k) => Math.round(s + (stops[i + 1][k] - s) * (t - i))).join(',') + ')'
   )
 }
+function BillAmount({ total }: { total: number }) {
+  const [whole, pence] = money(total).split('.')
+  return (
+    <strong>
+      {whole}
+      <small>.{pence}</small>
+    </strong>
+  )
+}
+
 export function BillSummary() {
-  const v = useVoltz()
-  const b = annualBill(v.region, v.usage, v.quarter)
-  const gb = annualBill('GB', v.usage, v.quarter)
-  const gap = b.total - gb.total
-  const quarter = quarters[v.quarter]
-  const rows = billRows(v.usage, v.quarter)
-  const rank = rows.findIndex((x) => x.region === v.region)
-  const color = v.region === 'GB' ? 'var(--in)' : heatColour(rank)
+  const { bill: b, open } = useVoltz()
+  const { past, projected, shown, year, historical } = b
+  const difference = past ? (Math.round(projected.total * 100) - Math.round(past.total * 100)) / 100 : 0
+  const rank = b.rows.findIndex((x) => x.region === b.region)
+  const color = b.region === 'GB' ? 'var(--in)' : heatColour(rank)
   return (
     <>
       <div className="main-stat" id="household-estimate" tabIndex={-1}>
-        <Kicker>{b.name} rates</Kicker>
-        <Hero
-          label="Home electricity bill"
-          value={money(b.total, 0)}
-          unit="a year"
-          colour={color}
-          guide="bills"
-          compact
-        />
-        <p className="reading-context">
-          Estimate for <strong>one household</strong> using <strong>{num(v.usage)} kWh</strong> a year.
-          Assumes {quarter.label} prices for all 12 months.
-        </p>
-        <div className="bill-delta">
-          {v.region === 'GB' ? (
-            <>{money(rows[0].total - rows.at(-1)!.total)} from lowest to highest bill</>
-          ) : (
-            <>
-              {gap === 0 ? (
-                'Same as at GB average rates'
+        <Kicker>{shown.name} rates</Kicker>
+        <section className="hero">
+          <HeroHeading label="Home electricity bill" guide="bills" />
+          <p className="reading-context">
+            Estimate for <strong>one household</strong> using <strong>{num(b.usage)} kWh</strong> a
+            year.
+          </p>
+          <div
+            className="bill-options"
+            role="group"
+            aria-label="Choose which bill to show on the map"
+            style={css({ '--accent': color })}
+          >
+            {past && year ? (
+              <button
+                className="bill-past"
+                aria-pressed={historical}
+                onClick={() => b.setShowPast(true)}
+              >
+                <span>
+                  Last 12 months<small>{billDates(year.start, year.end, true)}</small>
+                </span>
+                <BillAmount total={past.total} />
+              </button>
+            ) : (
+              <p className="note">
+                Last 12 months unavailable. We need a full year of published rates.
+              </p>
+            )}
+            <button
+              className="bill-projection"
+              aria-pressed={!historical}
+              onClick={() => b.setShowPast(false)}
+            >
+              <span>
+                {b.current ? 'At today’s prices' : b.period}
+                <small>{b.current ? 'For a full year' : 'Rates held for a year'}</small>
+              </span>
+              <BillAmount total={projected.total} />
+            </button>
+          </div>
+          {past && (
+            <div className="bill-delta" aria-live="polite">
+              {difference === 0 ? (
+                'Both estimates are the same.'
               ) : (
                 <>
-                  {gap > 0 ? <ArrowUp size={15} /> : <ArrowDown size={15} />}
-                  {money(Math.abs(gap))} {gap > 0 ? 'more' : 'less'} than at GB rates
+                  {difference > 0 ? (
+                    <ArrowUp size={15} aria-hidden="true" />
+                  ) : (
+                    <ArrowDown size={15} aria-hidden="true" />
+                  )}
+                  {money(Math.abs(difference))} {difference > 0 ? 'more' : 'less'} at {b.label}
                 </>
               )}
-            </>
+            </div>
           )}
-        </div>
+        </section>
       </div>
       <div className="bill-detail division">
-        <PanelHeading>How it adds up</PanelHeading>
+        <PanelHeading>
+          {historical ? 'Last 12 months' : b.current ? 'A year at today’s prices' : b.period + ' rates'}
+        </PanelHeading>
         <div className="flow-bar">
-          <i style={{ width: (100 * b.energy) / b.total + '%' }} />
+          <i style={{ width: (100 * shown.energy) / shown.total + '%' }} />
           <b />
         </div>
         <LineItem
           label="Electricity used"
-          note={num(v.usage) + ' kWh × ' + b.unit.toFixed(2) + 'p'}
-          value={money(b.energy)}
+          note={
+            num(b.usage) +
+            ' kWh' +
+            (historical
+              ? b.usage > 0
+                ? ' · ' + ((shown.energy * 100) / b.usage).toFixed(2) + 'p on average'
+                : ''
+              : ' × ' + projected.unit.toFixed(2) + 'p')
+          }
+          value={money(shown.energy)}
           colour="var(--in)"
         />
         <LineItem
           label="Fixed daily charge"
-          note={'365 days × ' + b.standing.toFixed(2) + 'p'}
-          value={money(b.fixed)}
+          note={
+            shown.days +
+            ' days' +
+            (historical
+              ? ' · ' + ((shown.fixed * 100) / shown.days).toFixed(2) + 'p on average'
+              : ' × ' + projected.standing.toFixed(2) + 'p')
+          }
+          value={money(shown.fixed)}
           colour="var(--out)"
         />
-        <LineItem label="Per month on average" value={money(b.total / 12)} />
+        <LineItem label="Per month on average" value={money(shown.total / 12)} />
       </div>
       <div className="bill-bottom">
         <p className="note">
-          {v.usage === 0
+          {b.usage === 0
             ? 'The daily charge still applies even when you use no electricity.'
-            : 'Uses Ofgem’s capped Direct Debit rates. Your bill depends on your plan and how much you use.'}
+            : b.actual
+              ? 'Uses your kWh for each period and Ofgem’s capped Direct Debit rates.'
+              : past
+                ? 'We use Ofgem’s Direct Debit rates for each period and assume more use in winter.'
+                : 'Ofgem’s capped Direct Debit rates. Your tariff and usage may differ.'}
         </p>
-        <More onClick={() => v.open('bills')}>How do prices vary by area?</More>
-        <a className="subtle-link" href={quarter.source} target="_blank" rel="noreferrer">
-          Ofgem rate table
-          <ExternalLink size={13} />
-        </a>
+        <More onClick={() => open('bills')}>
+          {past
+            ? 'See past rates and ' + (b.actual ? 'edit' : 'enter') + ' your kWh'
+            : 'How do prices vary by area?'}
+        </More>
       </div>
     </>
   )
@@ -102,9 +155,9 @@ export function BillSummary() {
 
 export function BillRanking() {
   const v = useVoltz()
-  const rows = billRows(v.usage, v.quarter)
+  const { rows, historical, current, period } = v.bill
   function chooseRegion(region: string) {
-    v.setRegion(region)
+    v.bill.setRegion(region)
     v.resetMap()
     // On narrow screens the comparison list sits below the map and bill.
     if (window.innerWidth <= 960) {
@@ -118,7 +171,7 @@ export function BillRanking() {
         action={
           <button
             className="text-button"
-            aria-pressed={v.region === 'GB'}
+            aria-pressed={v.bill.region === 'GB'}
             onClick={() => chooseRegion('GB')}
           >
             GB average rates
@@ -128,14 +181,26 @@ export function BillRanking() {
         Regions
       </PanelHeading>
       <div className="caption">
-        <span>Same use in each area</span>
-        <span>Bill per year</span>
+        <span>Same home</span>
+        <span>
+          {historical
+            ? 'Last 12 months'
+            : current
+              ? 'Year at today’s prices'
+              : 'Year at ' + period + ' rates'}
+        </span>
       </div>
       {rows.map((r, i) => (
         <button
           key={r.region}
           className="bill-row"
-          aria-pressed={r.region === v.region}
+          title={
+            r.name +
+            ' · ' +
+            money(r.total) +
+            (historical ? ' over the last 12 months' : ' for a year at ' + v.bill.label)
+          }
+          aria-pressed={r.region === v.bill.region}
           onClick={() => chooseRegion(r.region)}
           style={css({ '--accent': heatColour(i) })}
         >
@@ -151,11 +216,11 @@ export function BillRanking() {
 export function BillControls() {
   const v = useVoltz()
   const [input, setInput] = useState<string>()
-  const max = 15000
+  const max = maxUsage
   function enter(value: string) {
     setInput(value)
     if (value.trim() !== '' && Number.isFinite(Number(value)))
-      v.setUsage(clamp(Math.round(Number(value)), 0, max))
+      v.bill.setUsage(clamp(Math.round(Number(value)), 0, max))
   }
   return (
     <section
@@ -171,7 +236,7 @@ export function BillControls() {
         <span>
           <input
             id="kwh"
-            value={input ?? v.usage}
+            value={input ?? v.bill.usage}
             inputMode="numeric"
             type="number"
             step={1}
@@ -192,24 +257,32 @@ export function BillControls() {
           min={0}
           max={max}
           step={1}
-          value={v.usage}
+          value={v.bill.usage}
           aria-label="Annual electricity use in kWh"
-          onChange={(e) => v.setUsage(Number(e.target.value))}
-          style={css({ '--percent': (v.usage / max) * 100 + '%' })}
+          onChange={(e) => v.bill.setUsage(Number(e.target.value))}
+          style={css({ '--percent': (v.bill.usage / max) * 100 + '%' })}
         />
         <div className="caption">
           {[0, 2500, 5000, 7500, 10000, 12500, 15000].map((n) => (
-            <button className={n === v.usage ? 'selected' : ''} key={n} onClick={() => v.setUsage(n)}>
+            <button
+              className={n === v.bill.usage ? 'selected' : ''}
+              key={n}
+              onClick={() => v.bill.setUsage(n)}
+            >
               {num(n)}
             </button>
           ))}
         </div>
       </div>
       <div className="period-picker">
-        <Kicker>Use prices from</Kicker>
+        <Kicker>Compare a year at</Kicker>
         <div className="tabs" role="group" aria-label="Price cap period">
           {quarters.map((q, i) => (
-            <button key={q.start} aria-pressed={v.quarter === i} onClick={() => v.setQuarter(i)}>
+            <button
+              key={q.start}
+              aria-pressed={v.bill.quarter === i}
+              onClick={() => v.bill.setQuarter(i)}
+            >
               {q.label}
             </button>
           ))}

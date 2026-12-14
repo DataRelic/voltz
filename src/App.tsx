@@ -17,7 +17,6 @@ import {
   Zap,
 } from 'lucide-react'
 import { lastChange, neighbours, netFor } from '../shared/power.ts'
-import { quarters } from '../shared/bills.ts'
 import { atTime, gbTime, longDay, num, unitPower, zone } from './format.ts'
 import {
   scenes,
@@ -240,7 +239,9 @@ function Insight() {
     return (
       <button className="insight" onClick={() => v.open('bills')}>
         <Info />
-        Change the yearly use to compare the same household in 14 regions.
+        {v.bill.past
+          ? 'Select either bill to see the breakdown and compare all 14 regions.'
+          : 'Change yearly use to compare one home in all 14 regions.'}
       </button>
     )
   if (v.reductions) {
@@ -320,7 +321,7 @@ function ReadingStamp() {
   if (v.scene === 'Bills')
     return (
       <>
-        Ofgem rates <strong>{quarters[v.quarter].label}</strong>
+        Ofgem rates <strong>{v.bill.historical ? 'Last 12 months' : v.bill.cap.label}</strong>
       </>
     )
   if (v.scene === 'Costs' && v.costView !== 'Markets') {

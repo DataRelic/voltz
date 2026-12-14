@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { CYCLE, HOUR, STALE, type Snapshot } from '../shared/snapshot.ts'
-import { initialQuarter } from '../shared/bills.ts'
+import { useBilling } from './billing.ts'
 import { findAt, historyEnding } from '../shared/power.ts'
 import { compareReductions, farmLocations } from '../shared/reductions.ts'
 import { latestPricedHour } from '../shared/evidence.ts'
@@ -154,9 +154,7 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
   const [boundary, setBoundary] = useState<string>()
   const [month, setMonth] = useState<number>()
   const [area, setArea] = useState<Area>('GB')
-  const [region, setRegion] = useState('GB')
-  const [usage, setUsage] = useState(2500)
-  const [quarter, setQuarter] = useState(() => initialQuarter(new Date()))
+  const bill = useBilling(clock)
   const [mapKey, setMapKey] = useState(0)
   const [showPlaces, setShowPlaces] = useState(true)
   const [showRoutes, setShowRoutes] = useState(true)
@@ -497,12 +495,7 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
     setMonth,
     area,
     setArea,
-    region,
-    setRegion,
-    usage,
-    setUsage,
-    quarter,
-    setQuarter,
+    bill,
     focus,
     setFocus,
     mapKey,

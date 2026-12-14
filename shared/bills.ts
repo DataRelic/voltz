@@ -1,26 +1,11 @@
-// Ofgem benchmark maximum charges, single-rate electricity, Direct Debit.
-// Each pair is the annual amount in GBP at nil kWh and at 2,500 kWh.
-// Electricity VAT is zero for both quarters. Rates are never extrapolated
-// to an unannounced period. See the page-four tables linked below.
-export const quarters = [
-  {
-    label: 'Oct – Dec 2026',
-    start: '2026-10-01',
-    end: '2026-12-31',
-    daily: 54.83,
-    unit: 26.32,
-    source: 'https://www.ofgem.gov.uk/sites/default/files/2026-08/17a-PDF-Cap-Tables.pdf#page=4',
-  },
-  {
-    label: 'Jan – Mar 2027',
-    start: '2027-01-01',
-    end: '2027-03-31',
-    daily: 54.77,
-    unit: 32.69,
-    source:
-      'https://www.ofgem.gov.uk/sites/default/files/2026-11/energy-price-cap-levels-1-January-to-31-March-2027.pdf#page=4',
-  },
-] as const
+import { priceCaps, type PriceCap } from './caps.ts'
+
+// The two comparable quarters in the price selector and the cost allowance chart.
+export const quarters = priceCaps.slice(-2)
+export const usageSource =
+  'https://assets.publishing.service.gov.uk/media/69ca899fb111d64c49bb3d7c/domestic-energy-prices-methodology.pdf#page=12'
+export const maxUsage = 15000
+
 export const names: Record<string, string> = {
   _G: 'North West England',
   _F: 'North East England',
@@ -38,85 +23,115 @@ export const names: Record<string, string> = {
   _K: 'Southern Wales',
   GB: 'GB average',
 }
-const charges: Record<string, [number, number][]> = {
-  _G: [
-    [166.72, 828.95],
-    [166.53, 987.75],
-  ],
-  _F: [
-    [224.78, 861.16],
-    [224.52, 1016.72],
-  ],
-  _M: [
-    [225.09, 865.16],
-    [224.79, 1027.5],
-  ],
-  _P: [
-    [201.25, 859.91],
-    [201.01, 1010.96],
-  ],
-  _H: [
-    [174.51, 836.17],
-    [174.24, 993.66],
-  ],
-  _N: [
-    [224.14, 876.79],
-    [223.87, 1038.02],
-  ],
-  _D: [
-    [246.95, 943.5],
-    [246.72, 1107.64],
-  ],
-  _C: [
-    [156.64, 821.53],
-    [156.51, 983.47],
-  ],
-  _J: [
-    [190.96, 862.95],
-    [190.7, 1022.91],
-  ],
-  _A: [
-    [189.2, 854.53],
-    [188.91, 1015.21],
-  ],
-  _B: [
-    [187.8, 821.68],
-    [187.54, 978.87],
-  ],
-  _E: [
-    [208.89, 848.97],
-    [208.63, 1008.52],
-  ],
-  _L: [
-    [202.87, 867.42],
-    [202.61, 1024.06],
-  ],
-  _K: [
-    [202.24, 866.09],
-    [202.01, 1024.96],
-  ],
-}
-export const regions = Object.keys(charges)
+export const regions = Object.keys(quarters[0].charges)
+
+const londonDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/London' })
+export const billDate = (time: number | Date) => londonDate.format(time)
 export function initialQuarter(now: Date) {
+  const today = billDate(now)
   return Math.max(
     0,
-    quarters.findLastIndex((q) => q.start <= now.toISOString().slice(0, 10)),
+    quarters.findLastIndex((q) => q.start <= today),
   )
 }
-export function annualBill(region: string, usage: number, quarter: number) {
-  const phase = quarters[quarter]
-  const [fixed, base] =
-    region === 'GB'
-      ? [phase.daily * 3.65, phase.daily * 3.65 + phase.unit * 25]
-      : charges[region][quarter]
-  const rate = (base - fixed) / 2500
+
+function rateFor(region: string, cap: PriceCap) {
+  if (region === 'GB') return { standing: cap.daily, unit: cap.unit }
+  const [fixed, base] = cap.charges[region]
+  const penceWithTax = 100 + cap.vat
+  return {
+    standing: (fixed * penceWithTax) / 365,
+    unit: ((base - fixed) * penceWithTax) / cap.benchmark,
+  }
+}
+
+function cost(region: string, kwh: number, days: number, cap: PriceCap) {
+  const { standing, unit } = rateFor(region, cap)
+  const fixed = (standing * days) / 100
+  const energy = (unit * kwh) / 100
   return {
     region,
     name: names[region],
-    standing: fixed / 3.65,
-    unit: rate * 100,
+    days,
+    kwh,
+    standing,
+    unit,
     fixed,
-    energy: rate * usage,
-    total: fixed + usage * rate,
+    energy,
+    total: fixed + energy,
+  }
+}
+
+export function annualBill(region: string, usage: number, quarter: number) {
+  return cost(region, usage, 365, quarters[quarter])
+}
+
+// DESNZ's standard electricity example uses 1,020 / 680 / 680 / 1,020 kWh.
+// Scale those proportions to the chosen home. Split a season straddling
+// the anniversary by its actual days, including 29 February where relevant.
+const seasonShare = [0.3, 0.2, 0.2, 0.3]
+const day = 86_400_000
+const iso = (time: number) => new Date(time).toISOString().slice(0, 10)
+
+// Use calendar dates, never elapsed UK hours. A 23 or 25 hour day still has
+// one standing charge. Today is excluded because it is not yet a complete day.
+export function billYear(today: string, caps = priceCaps) {
+  const [year, month, date] = today.split('-').map(Number)
+  const stop = Date.parse(today)
+  const first = Date.UTC(year - 1, month - 1, month === 2 && date === 29 ? 28 : date)
+  const periods = []
+  const seasonDays = [0, 0, 0, 0]
+  let next = first
+  for (const cap of caps) {
+    const start = Math.max(first, Date.parse(cap.start))
+    const end = Math.min(stop, Date.parse(cap.end) + day)
+    if (start >= end) continue
+    // Fail closed on missing or overlapping prices, even for one day.
+    if (start !== next) return null
+    next = end
+    const season = Math.floor(new Date(start).getUTCMonth() / 3)
+    const days = (end - start) / day
+    seasonDays[season] += days
+    periods.push({ cap, season, start: iso(start), end: iso(end - day), days })
+  }
+  if (next !== stop) return null
+  return {
+    start: iso(first),
+    end: iso(stop - day),
+    days: (stop - first) / day,
+    periods: periods.map(({ season, ...period }) => ({
+      ...period,
+      share: (seasonShare[season] * period.days) / seasonDays[season],
+    })),
+  }
+}
+
+export type BillYear = NonNullable<ReturnType<typeof billYear>>
+
+export function pastBill(region: string, usage: number, year: BillYear, actual?: number[]) {
+  if (
+    actual &&
+    (actual.length !== year.periods.length ||
+      actual.some((value) => !Number.isFinite(value) || value < 0) ||
+      actual.reduce((sum, n) => sum + n, 0) !== usage)
+  )
+    throw new Error('Electricity use must cover all periods and match the annual total')
+  const periods = year.periods.map(({ cap, start, end, days, share }, i) => ({
+    ...cost(region, actual?.[i] ?? usage * share, days, cap),
+    cap,
+    start,
+    end,
+  }))
+  const fixed = periods.reduce((sum, p) => sum + p.fixed, 0)
+  const energy = periods.reduce((sum, p) => sum + p.energy, 0)
+  return {
+    region,
+    name: names[region],
+    days: year.days,
+    kwh: usage,
+    periods,
+    fixed,
+    energy,
+    total: fixed + energy,
   }
 }

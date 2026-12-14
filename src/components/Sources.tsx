@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { stationAttributions, stationSources } from '../../shared/stations.ts'
-import { quarters } from '../../shared/bills.ts'
+import { usageSource } from '../../shared/bills.ts'
+import { priceCaps } from '../../shared/caps.ts'
 import { benchmarkSource } from '../../shared/benchmark.ts'
 import { references } from '../../shared/evidence.ts'
 import { euroZones } from '../../shared/context.ts'
@@ -172,11 +173,16 @@ export function Sources() {
       <Outside href={benchmarkSource}>NESO monthly balancing report</Outside>
       <Outside href="https://www.smard.de/en/">Bundesnetzagentur · SMARD</Outside>
       <p>
-        The Bills tab shows one household’s estimated yearly electricity cost. We use your chosen number
-        of units (kWh) and hold Ofgem’s capped Direct Debit rates constant for a year. Those rates apply
-        for three months and assume one price all day. Map boundaries are approximate.
+        Bills compares the same household over the last 12 complete months and at one quarter’s prices
+        held for a year. We apply Ofgem’s single-rate Direct Debit prices, including VAT, to each day
+        and the electricity used in each period. The default split assumes 60% of use in October to
+        March. You can enter your own kWh for each period. Map boundaries are approximate.
       </p>
-      {quarters.map((q) => (
+      <Outside href={usageSource}>DESNZ · Seasonal household electricity use</Outside>
+      <Outside href="https://www.gov.uk/guidance/vat-on-fuel-and-power-notice-70119">
+        HMRC · Electricity VAT
+      </Outside>
+      {priceCaps.map((q) => (
         <Outside key={q.start} href={q.source}>
           Ofgem · {q.label}
         </Outside>

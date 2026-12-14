@@ -315,7 +315,7 @@ function GridChapter() {
 const colours = ['var(--in)', 'var(--sea)', 'var(--violet)', 'var(--out)', '#93a9b8']
 function BillChapter() {
   const v = useVoltz()
-  const [region, set] = useState(v.region)
+  const [region, set] = useState(v.bill.region)
   const area = billBreakdown(region)
   const { previous, next, difference, rows } = area
   return (
@@ -345,9 +345,10 @@ function BillChapter() {
           </label>
         </div>
         <p>
-          Each figure is a full year’s electricity bill if that period’s prices stayed the same.
-          {v.usage !== 2500 && (
-            <> This example uses 2,500 kWh. Your calculator is set to {num(v.usage)} kWh.</>
+          Each figure holds that period’s prices steady for a year. On Bills, choose{' '}
+          <b>Last 12 months</b> to include price changes.
+          {v.bill.usage !== 2500 && (
+            <> This example uses 2,500 kWh. Your calculator is set to {num(v.bill.usage)} kWh.</>
           )}
         </p>
         <div className="bill-stacks">
@@ -417,7 +418,7 @@ function BillChapter() {
       </p>
       <More
         onClick={() => {
-          v.setRegion(region)
+          v.bill.setRegion(region)
           v.select('Bills')
         }}
       >

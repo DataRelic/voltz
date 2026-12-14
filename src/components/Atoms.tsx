@@ -19,6 +19,24 @@ export function FlowIcon({ value, size = 16 }: { value: number; size?: number })
 export function Kicker({ children }: { children: ReactNode }) {
   return <div className="kicker">{children}</div>
 }
+type FigureGuide = Extract<Dialog, 'power' | 'bills' | 'trade' | 'balances' | 'cuts'>
+export function HeroHeading({ label, guide }: { label: string; guide: FigureGuide }) {
+  const v = useVoltz()
+  return (
+    <div className="hero-heading">
+      <h1>{label}</h1>
+      <button
+        className="figure-help"
+        title="What does this figure mean?"
+        aria-label="What does this figure mean?"
+        aria-haspopup="dialog"
+        onClick={() => v.open(guide)}
+      >
+        <CircleHelp size={16} aria-hidden="true" />
+      </button>
+    </div>
+  )
+}
 export function Hero({
   label,
   value,
@@ -32,25 +50,13 @@ export function Hero({
   value: string
   unit: string
   colour?: string
-  guide: Extract<Dialog, 'power' | 'bills' | 'trade' | 'balances' | 'cuts'>
+  guide: FigureGuide
   children?: ReactNode
   compact?: boolean
 }) {
-  const v = useVoltz()
   return (
     <section className={'hero' + (compact ? ' compact' : '')} style={{ color: colour }}>
-      <div className="hero-heading">
-        <h1>{label}</h1>
-        <button
-          className="figure-help"
-          title="What does this figure mean?"
-          aria-label="What does this figure mean?"
-          aria-haspopup="dialog"
-          onClick={() => v.open(guide)}
-        >
-          <CircleHelp size={16} aria-hidden="true" />
-        </button>
-      </div>
+      <HeroHeading label={label} guide={guide} />
       <div className="hero-value">
         {value}
         <small>{unit}</small>

@@ -80,6 +80,68 @@ dialog::backdrop {
   border-bottom: 1px solid #b2d7f612;
   line-height: 1.5;
 }
+.bill-actions,
+.bill-editor label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bill-actions {
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.bill-actions button {
+  color: var(--plain);
+  border: 1px solid var(--rule-hi);
+  border-radius: 6px;
+  min-height: 38px;
+  padding: 8px 11px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.bill-actions button:first-child,
+.bill-actions button:hover:not(:disabled) {
+  border-color: #5af4ce69;
+  background: #5af4ce12;
+  color: var(--in);
+}
+.bill-editor label {
+  justify-content: space-between;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 13px;
+}
+.bill-editor label span {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.bill-editor input {
+  width: 82px;
+  color: var(--paper);
+  font: 500 16px/1.5 var(--mono);
+  padding: 4px 6px;
+  margin-right: 2px;
+  text-align: right;
+  appearance: textfield;
+}
+.bill-editor input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.bill-history .line-item {
+  padding: 9px 0;
+}
+.bill-history .line-item small {
+  line-height: 1.5;
+}
+@media (max-width: 395px) {
+  .bill-editor label {
+    font-size: 12px;
+  }
+  .bill-editor input {
+    width: 69px;
+  }
+}
 .modal-inner .more {
   border-top: 1px solid var(--rule);
   padding-top: 16px;

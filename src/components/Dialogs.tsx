@@ -13,7 +13,7 @@ import {
   sum,
 } from '../../shared/power.ts'
 import { HOUR, CYCLE } from '../../shared/snapshot.ts'
-import { annualBill, quarters } from '../../shared/bills.ts'
+import { Bills } from './BillGuide.tsx'
 import { benchmarkSource } from '../../shared/benchmark.ts'
 import {
   FlowIcon,
@@ -39,7 +39,7 @@ const titles: Record<NonNullable<Dialog>, string> = {
   cables: 'Power cables linking Britain to its neighbours',
   trade: 'What is the electricity worth?',
   balances: 'Balancing costs',
-  bills: 'What would this home pay?',
+  bills: 'Your electricity bill estimate',
 }
 
 export function Dialogs() {
@@ -703,71 +703,6 @@ function Balances() {
           have a different date.
         </p>
       )}
-    </>
-  )
-}
-
-function Bills() {
-  const v = useVoltz()
-  const values = quarters.map((_, i) => annualBill(v.region, v.usage, i))
-  const bill = values[v.quarter]
-  return (
-    <>
-      <h3>One home, one year of electricity</h3>
-      <p>
-        At {bill.name} rates for {quarters[v.quarter].label}, a household using{' '}
-        <b>{num(v.usage)} kWh</b> a year would pay <b>{money(bill.total)}</b> if those prices lasted all
-        year. This covers everyone in the home. Gas is separate.
-      </p>
-      <p>
-        A kilowatt-hour (kWh) is one unit on your electricity bill. Multiply the units used by the price
-        per unit ({bill.unit.toFixed(2)}p), then add the standing charge ({bill.standing.toFixed(2)}p a
-        day) for 365 days. We use the full rates before rounding them for display. Dividing by 12 gives{' '}
-        {money(bill.total / 12)} per month on average.
-      </p>
-      <h3>What if prices change?</h3>
-      <p>
-        Ofgem sets a price cap every three months. It limits rates on a standard variable plan. There’s
-        no limit on your total bill. Both examples use Direct Debit and a single electricity price all
-        day.
-      </p>
-      <Kicker>
-        {bill.name} rates · {num(v.usage)} kWh a year
-      </Kicker>
-      {values.map((row, i) => (
-        <LineItem
-          key={i}
-          label={quarters[i].label}
-          note={row.unit.toFixed(2) + 'p/kWh + ' + row.standing.toFixed(2) + 'p/day'}
-          value={money(row.total) + ' a year'}
-        />
-      ))}
-      <h3>Why can prices differ from one area to the next?</h3>
-      <p>
-        Suppliers buy electricity in one market across Great Britain, even if you live next to a wind
-        farm. The cost of getting power to homes varies by area. Ofgem takes local network costs into
-        account when setting the cap.
-      </p>
-      <More onClick={() => v.explain('Your bill')}>Where does the money go?</More>
-      <h3>What does the GB average mean?</h3>
-      <p>
-        We use Ofgem’s average prices across Great Britain and the yearly use you choose. This is an
-        example bill. We don’t average what households actually paid.
-      </p>
-      <p>
-        For each region, Ofgem publishes the yearly cost at zero use and at 2,500 kWh. The first gives
-        the fixed cost. Dividing the difference by 2,500 gives the price per unit. Both periods include
-        the temporary 0% electricity VAT rate. Map boundaries are approximate.
-      </p>
-      <Outside href="https://www.ofgem.gov.uk/your-energy-supply/your-energy-bill/energy-price-cap-unit-rates-and-standing-charges">
-        Ofgem rates and charges
-      </Outside>
-      <Outside href="https://www.gov.uk/guidance/vat-on-fuel-and-power-notice-70119">
-        HMRC electricity VAT
-      </Outside>
-      <Outside href="https://www.gov.uk/government/publications/review-of-electricity-market-arrangements-rema-summer-update-2025/review-of-electricity-market-arrangements-rema-summer-update-2025-accessible-webpage">
-        GB electricity market arrangements
-      </Outside>
     </>
   )
 }

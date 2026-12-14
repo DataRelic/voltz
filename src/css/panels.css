@@ -1032,8 +1032,75 @@ button.reading:hover .reading-value {
 .daily .note {
   line-height: 1.5;
 }
+.scene-Bills .main-stat .reading-context {
+  margin-top: calc(6 * var(--u));
+}
+.bill-options {
+  display: grid;
+  gap: calc(var(--u) * 5);
+  margin-top: calc(var(--u) * 11);
+}
+.bill-options button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  min-height: calc(60 * var(--u));
+  padding: calc(7 * var(--u)) 3.2cqw;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--slate);
+  border-radius: 2px 6px 6px 2px;
+  background: #0c1a2990;
+  color: var(--plain);
+  font-weight: 500;
+  font-size: clamp(12px, 5cqw, 17px);
+  letter-spacing: -0.02em;
+  line-height: 1.24;
+  font-family: var(--display);
+}
+.bill-options button[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+  border-left-color: var(--accent);
+  background: linear-gradient(95deg, color-mix(in srgb, var(--accent) 12%, transparent), #091725b0);
+  color: var(--paper);
+}
+.bill-options button:hover {
+  border-color: var(--accent);
+}
+.bill-options span small {
+  display: block;
+  font: 400 clamp(10px, 3.85cqw, 13px)/1.4 var(--body);
+  color: var(--muted);
+  margin-top: 3px;
+  letter-spacing: -0.02em;
+}
+.bill-options strong {
+  font: 550 clamp(25px, 11.6cqw, 43px)/1 var(--display);
+  white-space: nowrap;
+  letter-spacing: -0.05em;
+  color: var(--paper);
+}
+.bill-options strong small {
+  font-size: 0.62em;
+  letter-spacing: -0.035em;
+}
+.bill-options button[aria-pressed='true'] strong {
+  color: var(--accent);
+}
+.bill-delta {
+  font-size: var(--small);
+  line-height: 1.35;
+  margin: calc(10 * var(--u)) 0 0;
+}
+.bill-bottom .more {
+  margin-top: calc(9 * var(--u));
+  color: var(--in);
+}
+.bill-detail .line-item {
+  padding-block: calc(7 * var(--u));
+}
 .bill-detail .flow-bar {
-  margin: calc(20 * var(--u)) 0 calc(10 * var(--u));
+  margin: calc(13 * var(--u)) 0 calc(6 * var(--u));
 }
 .bill-ranking .caption {
   margin: calc(19 * var(--u)) 0 calc(8 * var(--u));

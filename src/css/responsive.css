@@ -591,6 +591,41 @@
     font-size: 12px;
   }
 }
+@media (min-width: 681px) and (max-width: 960px) {
+  .scene-Bills .left-side,
+  .scene-Bills .right-side {
+    grid-column: 1 / -1;
+    padding: 22px var(--gutter);
+  }
+  .scene-Bills .left-side,
+  .scene-Bills .bill-ranking {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 5vw;
+  }
+  .scene-Bills .left-side {
+    order: 0;
+    row-gap: 10px;
+  }
+  .scene-Bills .main-stat {
+    grid-row: 1 / 3;
+    container-type: inline-size;
+  }
+  .scene-Bills .bill-detail {
+    border: 0;
+    padding: 0;
+  }
+  .scene-Bills .bill-detail .line-item {
+    padding-block: 6px;
+  }
+  .scene-Bills .bill-controls {
+    order: 0;
+  }
+  .bill-ranking .panel-heading,
+  .bill-ranking .caption {
+    grid-column: 1 / -1;
+  }
+}
 @media (max-width: 680px) {
   .monitor {
     display: flex;
@@ -1046,28 +1081,28 @@
     font-size: 9px;
   }
   .monitor.scene-Bills .main-stat {
-    gap: 4px 14px;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .monitor.scene-Bills .main-stat .hero-value {
-    font-size: clamp(32px, 9.9vw, 55px);
-  }
-  .monitor.scene-Bills .main-stat .hero {
-    display: contents;
-  }
-  .scene-Bills .hero-heading,
-  .scene-Bills .bill-delta {
-    grid-column: 1 / -1;
+    display: block;
+    container-type: inline-size;
   }
   .scene-Bills .hero-heading {
     justify-content: flex-start;
   }
   .scene-Bills .main-stat .reading-context {
-    grid-column: 2;
+    margin-top: 3px;
+  }
+  .bill-options {
+    margin-top: 11px;
+  }
+  .bill-options button {
+    min-height: 55px;
+    padding-block: 8px;
+  }
+  .bill-options strong {
+    font-size: clamp(28px, 10.1cqw, 41px);
   }
   .bill-delta {
     font-size: 12px;
-    margin-block: 2px;
+    margin-top: 8px;
   }
   .bill-controls {
     order: 0;
@@ -1080,10 +1115,7 @@
     grid-column: 1/-1;
   }
   .period-picker .kicker {
-    display: none;
-  }
-  .period-picker .tabs {
-    margin: 0;
+    font-size: 10px;
   }
   .period-picker .tabs button {
     font-size: 13px;
@@ -1293,8 +1325,12 @@
   .scene-Bills .bill-bottom .note {
     line-height: 1.4;
   }
-  .scene-Bills .bill-bottom .subtle-link {
-    margin-top: 6px;
+  .bill-options {
+    margin-top: 7px;
+  }
+  .bill-options button {
+    min-height: 45px;
+    padding-block: 5px;
   }
   .scene-Bills .bill-detail .flow-bar {
     margin: 8px 0 5px;

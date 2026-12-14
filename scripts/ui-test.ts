@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { chromium, type Page, type Locator } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
 import type { Snapshot } from '../shared/snapshot.ts'
-import { annualBill, quarters } from '../shared/bills.ts'
+import { annualBill, billYear, pastBill, quarters } from '../shared/bills.ts'
 import { latestPricedHour, latestWindHour } from '../shared/evidence.ts'
 import { compareReductions } from '../shared/reductions.ts'
 import { money, atTime, flowMw, netWindPayment, unitPence } from '../src/format.ts'
@@ -175,18 +175,15 @@ async function main() {
   await button(p, 'Jan – Mar 2027').click()
   await p.locator('#kwh').fill('3200')
   await p.locator('#kwh').press('Enter')
-  assert.match(
-    await p.locator('.hero-value').innerText(),
-    new RegExp(money(annualBill('_P', 3200, 1).total, 0)),
+  assert.equal(
+    await p.locator('.bill-projection strong').innerText(),
+    money(annualBill('_P', 3200, 1).total),
   )
   await p.locator('.bill-row').filter({ hasText: 'London' }).click()
   assert.equal(await p.locator('.main-stat .kicker').textContent(), 'London rates')
-  await button(p, 'How do prices vary by area?').click()
-  await p
-    .locator('dialog')
-    .getByText(/2,500 kWh/)
-    .first()
-    .waitFor()
+  await p.locator('.bill-bottom button').click()
+  assert.match(await p.locator('dialog').innerText(), /3,200 kWh/i)
+  assert.match(await p.locator('dialog').innerText(), /Why do prices vary by area/)
   await close(p)
   await scene(p, 'Generation')
   const search = p.getByRole('searchbox')
@@ -486,6 +483,143 @@ async function explainer() {
   await p.close()
   console.info('Import badge, evidence, linked half hours, household costs and share links passed')
 }
+async function historicalBills() {
+  const p = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    reducedMotion: 'reduce',
+    timezoneId: 'America/New_York',
+  })
+  guard(p)
+  await p.clock.setFixedTime(new Date('2026-12-14T00:01Z'))
+  await p.goto(new URL('#bills', base).href)
+  const past = p.locator('.bill-past')
+  const annual = p.locator('.bill-projection')
+  await past.waitFor()
+  await p.evaluate(() => document.fonts.ready)
+  assert.equal(await past.getAttribute('aria-pressed'), 'true')
+  assert.match(await past.innerText(), /Last 12 months[\s\S]*14 Dec 25 – 13 Dec 26[\s\S]*£863.21/)
+  assert.match(await annual.innerText(), /At today’s prices[\s\S]*£858.13/)
+  assert.match(await p.locator('.bill-delta').innerText(), /£5.08 less/)
+  assert.match(await p.locator('.bill-detail').innerText(), /£659.02[\s\S]*£204.19[\s\S]*£71.93/)
+  const north = p.locator('.bill-row').filter({ hasText: 'Northern Scotland' })
+  const pin = p.locator('.region-label').filter({ hasText: 'N Scotland' })
+  assert.match(await north.innerText(), /£881/)
+  assert.match(await pin.innerText(), /£881/)
+  await layout(p)
+  await annual.click()
+  assert.equal(await annual.getAttribute('aria-pressed'), 'true')
+  assert.match(await north.innerText(), /£860/)
+  assert.match(await pin.innerText(), /£860/)
+  await pin.click()
+  assert.equal(await past.locator('strong').innerText(), '£881.50')
+  assert.equal(await annual.locator('strong').innerText(), '£859.91')
+  await button(p, quarters[1].label).click()
+  assert.equal(await past.locator('strong').innerText(), '£881.50')
+  assert.equal(await annual.locator('strong').innerText(), '£1,010.96')
+  assert.doesNotMatch(await annual.innerText(), /today/)
+  await past.click()
+  assert.equal(await past.getAttribute('aria-pressed'), 'true')
+  assert.match(await north.innerText(), /£881/)
+  await layout(p)
+  await button(p, 'GB average rates').click()
+  await button(p, quarters[0].label).click()
+  for (const [width, height] of [
+    [768, 1024],
+    [390, 844],
+    [320, 675],
+  ]) {
+    await p.setViewportSize({ width, height })
+    // Wait until the map’s ResizeObserver has replaced the desktop labels.
+    await p.waitForFunction(() => {
+      const atlas = document.querySelector('.atlas')
+      const map = document.querySelector('.regions-svg')
+      return atlas && map && Math.abs(Number(map.getAttribute('width')) - atlas.clientWidth) <= 1
+    })
+    const order = await p.evaluate(() => {
+      const area = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+      const past = area('.bill-past'),
+        projection = area('.bill-projection')
+      return (
+        past.top >= area('.top').bottom &&
+        projection.bottom <= Math.min(innerHeight, area('.atlas').top)
+      )
+    })
+    assert.ok(order, 'Both bill totals should be visible before the map at ' + width)
+    await layout(p)
+  }
+  await p.locator('.bill-bottom button').click()
+  const guide = p.locator('dialog')
+  assert.equal(await guide.locator('.bill-history .line-item').count(), 6)
+  assert.match(await guide.innerText(), /146.74 kWh × 26.35p[\s\S]*18 days × 53.68p/)
+  await button(guide, 'Enter my kWh for each period').click()
+  const inputs = guide.locator('.bill-editor input')
+  const apply = button(guide, 'Apply my usage')
+  assert.equal(await inputs.count(), 5)
+  assert.ok(await inputs.first().evaluate((el) => document.activeElement === el))
+  assert.ok(await apply.isDisabled())
+  const figures = [280, 821, 740, 490, 569]
+  for (const [i, n] of figures.entries()) await inputs.nth(i).fill(String(n))
+  assert.ok(await apply.isEnabled())
+  for (const n of ['-1', '1.5', '14000']) {
+    await inputs.first().fill(n)
+    assert.ok(await apply.isDisabled())
+  }
+  await inputs.first().fill('280')
+  assert.ok(await guide.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await apply.click()
+  const year = billYear('2026-12-14')!
+  const custom = pastBill('GB', 2900, year, figures)
+  assert.match(await guide.innerText(), /280 kWh × 26.35p/)
+  assert.ok((await guide.innerText()).includes(money(custom.total)))
+  await close(p)
+  assert.equal(await p.locator('#kwh').inputValue(), '2900')
+  assert.equal(await past.locator('strong').innerText(), money(custom.total))
+  assert.equal(await annual.locator('strong').innerText(), money(annualBill('GB', 2900, 0).total))
+  assert.equal(await past.getAttribute('aria-pressed'), 'true')
+  await north.click()
+  assert.equal(
+    await past.locator('strong').innerText(),
+    money(pastBill('_P', 2900, year, figures).total),
+  )
+  await p.locator('.figure-help').click()
+  await button(guide, 'Edit my kWh').click()
+  assert.equal(await inputs.first().inputValue(), '280')
+  await inputs.nth(1).fill('900')
+  await button(guide, 'Cancel').click()
+  assert.match(await guide.innerText(), /821 kWh/)
+  await button(guide, 'Use seasonal estimate').click()
+  await close(p)
+  assert.equal(await past.locator('strong').innerText(), money(pastBill('_P', 2900, year).total))
+  // A page left open rolls forward at the next snapshot, even outside the UK.
+  await p.clock.setFixedTime(new Date('2026-12-15T00:01Z'))
+  await p.evaluate(() => window.dispatchEvent(new Event('online')))
+  await past.getByText('15 Dec 25 – 14 Dec 26').waitFor()
+  assert.equal(
+    await past.locator('strong').innerText(),
+    money(pastBill('_P', 2900, billYear('2026-12-15')!).total),
+  )
+  await p.locator('#kwh').fill('0')
+  assert.equal(
+    await past.locator('strong').innerText(),
+    money(pastBill('_P', 0, billYear('2026-12-15')!).total),
+  )
+  await layout(p)
+  await p.clock.setFixedTime(new Date('2027-01-01T00:01Z'))
+  await p.reload()
+  await past.waitFor()
+  assert.match(await annual.innerText(), /At today’s prices[\s\S]*£1,017.16/)
+  assert.match(await past.innerText(), /1 Jan 26 – 31 Dec 26/)
+  await p.clock.setFixedTime(new Date('2027-04-02T00:01Z'))
+  await p.reload()
+  await annual.waitFor()
+  assert.equal(await past.count(), 0)
+  assert.doesNotMatch(await annual.innerText(), /today/)
+  assert.match(await p.locator('.main-stat').innerText(), /Last 12 months unavailable/)
+  await layout(p)
+  await p.close()
+  console.info('Past rates, regional map, custom kWh and price changes passed')
+}
+
 async function readings() {
   const p = await browser.newPage({ viewport: { width: 961, height: 700 }, reducedMotion: 'reduce' })
   guard(p)
@@ -523,16 +657,16 @@ async function readings() {
   await button(p, quarters[1].label).click()
   assert.match(await headline.innerText(), /15,000 kWh/)
   assert.match(await p.locator('.stamp').innerText(), /Jan.*Mar 2027/)
-  assert.ok((await headline.innerText()).includes(money(annualBill('_D', 15000, 1).total, 0)))
+  assert.ok((await headline.innerText()).includes(money(annualBill('_D', 15000, 1).total)))
   await layout(p)
   await p.setViewportSize({ width: 320, height: 675 })
   await layout(p)
   await p.locator('.bill-row').filter({ hasText: 'London' }).click()
   assert.equal(await p.evaluate(() => window.scrollY), 0)
   assert.equal(await p.locator('.main-stat .kicker').textContent(), 'London rates')
-  assert.ok((await headline.innerText()).includes(money(annualBill('_C', 15000, 1).total, 0)))
+  assert.ok((await headline.innerText()).includes(money(annualBill('_C', 15000, 1).total)))
   await guide.click()
-  assert.match(await p.locator('dialog').innerText(), /15,000 kWh/)
+  assert.match(await p.locator('dialog').innerText(), /15,000 kWh/i)
   await button(p, 'Where does the money go?').click()
   assert.match(await p.locator('dialog').innerText(), /2,500 kWh[\s\S]*15,000 kWh/)
   await close(p)
@@ -629,6 +763,7 @@ async function resilience() {
   console.info('Tour, outage, retry, stale and missing feeds passed')
 }
 try {
+  await historicalBills()
   await readings()
   await explainer()
   await main()

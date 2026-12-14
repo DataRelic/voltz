@@ -180,7 +180,7 @@ export function DemandMix() {
         <More
           onClick={() => {
             v.select('Bills')
-            v.setRegion(area)
+            v.bill.setRegion(area)
           }}
         >
           See household rates here
