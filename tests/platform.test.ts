@@ -3,11 +3,20 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { type AddressInfo } from 'node:net'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
-import { Feeds, mergeFrames, mergeMarket, nextDelay, validCache } from '../server/feeds.ts'
+import {
+  Feeds,
+  mergeFrames,
+  mergeMarket,
+  nextDelay,
+  validCache,
+  weatherInterval,
+  weatherRetryFloor,
+} from '../server/feeds.ts'
+import { RateLimit } from '../server/context.ts'
 import { handler, staticSite } from '../server/http.ts'
 import { HOUR, MINUTE, type Snapshot } from '../shared/snapshot.ts'
 import type { GridFrame, MarketData } from '../shared/grid.ts'
@@ -108,6 +117,92 @@ test('snapshots survive process recreation and an upstream outage', async (t) =>
   second.stop()
   assert.equal(second.timers.size, 0)
 })
+test('weather retry spacing and a longer Retry-After survive restarts without any visitors', async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'voltz-weather-'))
+  const first = new Feeds(dir),
+    second = new Feeds(dir),
+    third = new Feeds(dir)
+  t.after(async () => {
+    for (const service of [first, second, third]) service.stop()
+    await rm(dir, { recursive: true, force: true })
+  })
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: midnight })
+  let reportFailure: () => void
+  t.mock.method(console, 'warn', (message: string) => {
+    if (message === 'Feed unavailable') reportFailure()
+  })
+  const tickToFailure = () =>
+    new Promise<void>((resolve) => {
+      reportFailure = resolve
+      t.mock.timers.tick(1)
+    })
+  let attempts = 0
+  const fail = async () => {
+    attempts++
+    if (attempts === 2) throw new RateLimit('5400')
+    throw new Error('test outage')
+  }
+  const refresh = { interval: weatherInterval }
+  const deadline = async () => Number(await readFile(path.join(dir, 'wind-next-attempt'), 'utf8'))
+  await first.connect('wind', fail, refresh)
+  await tickToFailure()
+  assert.equal(attempts, 1)
+  assert.equal(await deadline(), Date.now() + weatherRetryFloor)
+  assert.deepEqual(first.snapshot.failed, ['wind'])
+  first.stop()
+
+  t.mock.timers.tick(5 * MINUTE)
+  await second.connect('wind', fail, refresh)
+  assert.deepEqual(second.snapshot.failed, ['wind'])
+  t.mock.timers.tick(25 * MINUTE - 1)
+  assert.equal(second.timers.size, 1)
+  assert.equal(attempts, 1)
+  await tickToFailure()
+  assert.equal(attempts, 2)
+  assert.equal(await deadline(), Date.now() + 90 * MINUTE)
+  second.stop()
+
+  await third.connect('wind', fail, refresh)
+  assert.deepEqual(third.snapshot.failed, ['wind'])
+  t.mock.timers.tick(90 * MINUTE - 1)
+  assert.equal(third.timers.size, 1)
+  assert.equal(attempts, 2)
+  await tickToFailure()
+  assert.equal(attempts, 3)
+  assert.deepEqual(await readdir(dir), ['wind-next-attempt'])
+})
+
+test('a weather restart distinguishes a successful hourly refresh from a pending retry', async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'voltz-wind-cache-'))
+  const fresh = new Feeds(dir),
+    retry = new Feeds(dir)
+  t.after(async () => {
+    fresh.stop()
+    retry.stop()
+    await rm(dir, { recursive: true, force: true })
+  })
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: midnight })
+  const data = [{ time: iso(0), sites: Array(7).fill([18, 130]), field: Array(63).fill([19, 122]) }]
+  const file = path.join(dir, 'v1-wind.json')
+  const refresh = { interval: weatherInterval }
+  const loader = t.mock.fn(async () => data)
+  await writeFile(path.join(dir, 'wind-next-attempt'), String(midnight + weatherRetryFloor))
+  await writeFile(file, JSON.stringify({ updated: iso(0), data }))
+  await fresh.connect('wind', loader, refresh)
+  assert.deepEqual(fresh.snapshot.failed, [])
+  assert.deepEqual(fresh.snapshot.feeds.wind?.data, data)
+  t.mock.timers.tick(weatherRetryFloor)
+  assert.equal(fresh.timers.size, 1)
+  fresh.stop()
+
+  await writeFile(path.join(dir, 'wind-next-attempt'), String(Date.now() + weatherRetryFloor))
+  await writeFile(file, JSON.stringify({ updated: iso(-1), data }))
+  await retry.connect('wind', loader, refresh)
+  assert.deepEqual(retry.snapshot.failed, ['wind'])
+  assert.deepEqual(retry.snapshot.feeds.wind?.data, data)
+  assert.equal(loader.mock.callCount(), 0)
+})
+
 test('HTTP service distinguishes waiting, delayed and live status, compresses and revalidates', async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), 'voltz-static-'))
   await writeFile(path.join(dir, 'index.html'), '<title>Voltz</title>')
@@ -153,6 +248,51 @@ test('HTTP service distinguishes waiting, delayed and live status, compresses an
   assert.equal((await health()).grid, 'live')
   assert.deepEqual((await health()).failed, ['solar'])
   assert.equal(await (await fetch(url + '/api/snapshot', { method: 'HEAD' })).text(), '')
+})
+
+test('public responses do not depend on visitor headers, set cookies or log requests', async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'voltz-public-'))
+  await writeFile(path.join(dir, 'index.html'), '<title>Voltz</title>')
+  const snapshot: Snapshot = { feeds: {}, failed: [] }
+  const server = createServer(handler(() => snapshot, await staticSite(dir)))
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(async () => {
+    server.close()
+    server.closeAllConnections()
+    await rm(dir, { recursive: true, force: true })
+  })
+  const base = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
+  const marker = 'synthetic-visitor'
+  const headers = {
+    Cookie: 'other=' + marker,
+    'User-Agent': marker,
+    'X-Forwarded-For': '192.0.2.1',
+    Referer: 'https://example.test/' + marker,
+  }
+  const logs = (['log', 'warn', 'info', 'error'] as const).map((method) =>
+    t.mock.method(console, method, () => {}),
+  )
+  for (const path of ['/', '/api/snapshot', '/healthz', '/readyz', '/missing']) {
+    const response = await fetch(base + path + '?ref=' + marker, { headers })
+    assert.equal(response.headers.has('set-cookie'), false)
+    assert.equal(response.headers.get('referrer-policy'), 'no-referrer')
+    assert.equal(response.headers.get('x-dns-prefetch-control'), 'off')
+    assert.match(response.headers.get('permissions-policy')!, /geolocation=\(\)/)
+    assert.ok(!JSON.stringify([...response.headers]).includes(marker))
+    const body = await response.text()
+    assert.ok(!body.includes(marker))
+    if (path === '/' || path === '/api/snapshot') {
+      const clean = await fetch(base + path)
+      assert.equal(clean.headers.get('etag'), response.headers.get('etag'))
+      assert.equal(await clean.text(), body)
+    }
+  }
+  const post = await fetch(base + '/api/snapshot', { method: 'POST', headers, body: marker })
+  assert.equal(post.status, 405)
+  assert.deepEqual(snapshot, { feeds: {}, failed: [] })
+  assert.deepEqual(await readdir(dir), ['index.html'])
+  for (const log of logs) assert.equal(log.mock.callCount(), 0)
 })
 
 test('social tags use the configured origin and reject unsafe or ambiguous URLs', async (t) => {

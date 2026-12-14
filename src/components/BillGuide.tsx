@@ -54,6 +54,8 @@ function BillHistory({ fuel }: { fuel: Fuel }) {
       {values ? (
         <form
           className="bill-editor"
+          autoComplete="off"
+          method="dialog"
           onSubmit={(event) => {
             event.preventDefault()
             if (!ready) return
@@ -74,6 +76,7 @@ function BillHistory({ fuel }: { fuel: Fuel }) {
               <span>
                 <input
                   autoFocus={i === 0}
+                  autoComplete="off"
                   type="number"
                   inputMode="numeric"
                   min={0}
@@ -108,8 +111,8 @@ function BillHistory({ fuel }: { fuel: Fuel }) {
             </button>
           </div>
           <p>
-            These figures stay in this tab. Changing the yearly use, refreshing the page or starting a
-            new UK day resets the split.
+            These figures stay in this tab. Changing the yearly use or starting a new UK day resets the
+            split. Choose Reset bill on Bills or reload the page to clear both fuels and your region.
           </p>
         </form>
       ) : (

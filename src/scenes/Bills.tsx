@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, ChevronRight } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronRight, RotateCcw } from 'lucide-react'
 import {
   maxGasUsage,
   maxUsage,
@@ -42,7 +42,7 @@ function BillAmount({ total }: { total: number }) {
 }
 
 export function BillSummary() {
-  const { bill: b, open } = useVoltz()
+  const { bill: b, open, resetMap } = useVoltz()
   const { past, projected, shown, year, historical, withGas } = b
   const electricity = shown.electricity
   const usage = b.electricity.usage
@@ -53,6 +53,20 @@ export function BillSummary() {
   return (
     <>
       <div className="main-stat" id="household-estimate" tabIndex={-1}>
+        {b.hasEntries && (
+          <button
+            type="button"
+            className="reset-bill text-button"
+            title="Clear both fuels, all usage entries and your region. Restore the example household."
+            onClick={() => {
+              b.reset()
+              resetMap()
+              document.getElementById('household-estimate')?.focus({ preventScroll: true })
+            }}
+          >
+            <RotateCcw size={13} aria-hidden="true" /> Reset bill
+          </button>
+        )}
         <Kicker>{shown.name} rates</Kicker>
         <section className="hero">
           <HeroHeading
@@ -287,6 +301,7 @@ function YearlyUse({ fuel }: { fuel: Fuel }) {
     <span>
       <input
         id={fuel === 'gas' ? 'gas-kwh' : 'kwh'}
+        autoComplete="off"
         aria-label={fuel === 'gas' ? 'Yearly gas use in kWh' : 'Yearly electricity use in kWh'}
         value={input ?? meter.usage}
         inputMode="numeric"
@@ -324,6 +339,7 @@ export function BillControls() {
       <div className="slider-block">
         <input
           type="range"
+          autoComplete="off"
           min={0}
           max={maxUsage}
           step={1}
@@ -346,7 +362,12 @@ export function BillControls() {
       </div>
       <div className="usage-entry gas-entry">
         <label>
-          <input type="checkbox" checked={withGas} onChange={(e) => setWithGas(e.target.checked)} />{' '}
+          <input
+            type="checkbox"
+            autoComplete="off"
+            checked={withGas}
+            onChange={(e) => setWithGas(e.target.checked)}
+          />{' '}
           Include mains gas
         </label>
         {withGas ? <YearlyUse fuel="gas" /> : <small>No gas charges</small>}

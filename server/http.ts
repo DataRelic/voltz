@@ -91,6 +91,7 @@ export function handler(
   return (req: IncomingMessage, res: ServerResponse) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Referrer-Policy', 'no-referrer')
+    res.setHeader('X-DNS-Prefetch-Control', 'off')
     res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()')
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { Allow: 'GET, HEAD' })

@@ -60,7 +60,7 @@ Open [localhost on port 5173](http://127.0.0.1:5173/). For a production build, s
 | [![Wholesale prices, a household rate and the estimated value of electricity imports](docs/images/costs.png)](docs/images/costs.png) | [![Monthly chart comparing GB generation with the same month a year earlier](docs/images/history.png)](docs/images/history.png) |
 | **Costs** · Follow electricity from the trading market to a home tariff. Check what it costs to keep the grid balanced. | **History** · Pick a month and compare it with a year earlier. Striped gaps mark incomplete data. |
 
-The screenshots come from one live snapshot on **14 December 2026**. Select any image for the full-size view.
+The screenshots show live readings from **14 December 2026**. The Bills view was captured later that day, so the hourly import estimate has moved on. Select any image for the full-size view.
 
 ### Three things to try
 
@@ -92,6 +92,8 @@ One [Node service](server/feeds.ts) checks **17 feeds** independently, validates
 | [Open-Meteo](https://open-meteo.com/en/docs) | Modelled winds 120 m above the surface at seven wind farms and 63 map points | Hourly |
 | [Energy-Charts](https://api.energy-charts.info/) via SMARD | Day-ahead prices in €/MWh for France, Belgium, the Netherlands, southern Norway and western Denmark | Every 6 hours per zone, staggered to respect the provider’s quota |
 
+**Weather quota.** Each hourly request covers 70 fixed points. That works out at about **1,680 Open-Meteo calls per server per day**, however many people view the map. The free service is for non-commercial use. [How to count calls and allow for retries](docs/context.md#open-meteo-usage)
+
 **Check the timestamp before comparing figures.** The server can check a feed many times between publications. When a source fails, Voltz keeps its last successful reading, marks the failing source and retries. A live GB grid reading can sit beside yesterday’s border report. Northern Ireland appears as a connected system because it shares an electricity market with Ireland.
 
 **Some data ships with the app.** The [station catalogue](docs/stations.md), [map layers](docs/context.md#weather-and-geography), [Ofgem rates and ONS survey](docs/bills.md), [monthly balancing benchmark](shared/benchmark.ts) and [monthly history](docs/history.md) are versioned files. The archive covers January 2020 to November 2026. Its home electricity comparison starts in October 2024 and holds usage constant so you can see how prices changed. The included price caps run through **31 March 2027**. See [data maintenance](docs/context.md) for update schedules and rebuild instructions.
@@ -102,7 +104,9 @@ Use `/healthz` to check the process and `/readyz` to check the data. A missing g
 
 ## Privacy and estimates
 
-Home energy inputs, region choices and searches stay in the tab. Only tour and motion preferences use local storage. Voltz has no accounts, analytics or tracking cookies. Sharing uses public readings and happens on your device. Hosting infrastructure may process technical request details such as IP addresses.
+**Your bill stays in the tab.** Use **Bills → Reset bill** to clear both fuels, period breakdowns and your region. Reloading also clears searches and display preferences. Share cards use public grid readings only.
+
+Voltz sets no cookies, saves no visitor profiles or preferences, and has no accounts, analytics or request logs. The server stores shared readings and a weather retry time. Hosting and network operators may log connection details such as IP addresses separately. See [privacy when self-hosting](docs/running.md#sharing-and-privacy).
 
 Voltz is provided **as is**. Figures can be late or revised. A household estimate depends on your tariff, dates and consumption. Use your supplier’s statement to check what you owe. Read the [privacy, estimates and credits page](https://voltz.datarelic.dev/about.html) or open `/about.html` on your own installation. [Page source](public/about.html)
 
@@ -116,9 +120,10 @@ npm ci
 npm run check
 npx playwright-core install chromium
 npm run test:share
+npm run test:privacy
 ```
 
-The sharing tests use the built app and local fixtures. With the app running in another terminal and feeds populated, run `npm run test:ui` and `npm run test:a11y`. The [contributor guide](docs/running.md#working-on-voltz) covers project structure, the health and snapshot APIs, screenshot capture, optional source checks and self-hosting.
+The sharing and privacy tests use the built app and local fixtures. With the app running in another terminal and feeds populated, run `npm run test:ui` and `npm run test:a11y`. The [contributor guide](docs/running.md#working-on-voltz) covers project structure, the health and snapshot APIs, screenshot capture, optional source checks and self-hosting.
 
 [Report a figure](https://github.com/DataRelic/voltz/issues/new?template=data.yml) with the view, units and UK time, or [report a bug](https://github.com/DataRelic/voltz/issues/new?template=bug.yml) with steps to reproduce it. Please leave out personal details, bill images, private addresses and credentials.
 

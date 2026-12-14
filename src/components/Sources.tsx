@@ -167,9 +167,9 @@ export function Sources() {
         change. We only show a plan when all linked units have reported.
       </p>
       <p>
-        Open-Meteo estimates the wind 120 metres above the surface every hour. The animation uses
-        direction and speed at 63 points. Use the local readings in mph at the seven farms for wind
-        speeds. The moving dots are a visual guide.
+        Open-Meteo models the wind 120 metres above the surface every hour. Voltz estimates wind speed
+        and direction between 63 fixed points to draw the trails. The speeds in mph at the seven wind
+        farms come from separate Open-Meteo estimates for those sites.
       </p>
       <details>
         <summary>Station catalogues and operator sources</summary>

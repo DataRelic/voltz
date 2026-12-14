@@ -1035,6 +1035,35 @@ button.reading:hover .reading-value {
 .scene-Bills .main-stat .reading-context {
   margin-top: calc(6 * var(--u));
 }
+.reset-bill {
+  float: right;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: clamp(11px, var(--small), 13px);
+  min-height: 28px;
+  margin: -6px 0 -6px 8px;
+  color: var(--in);
+}
+.scene-Bills .hero {
+  clear: both;
+}
+@container (max-width: 342px) {
+  .scene-Bills .reset-bill + .kicker {
+    letter-spacing: 0.035em;
+  }
+  .scene-Bills .reset-bill + .kicker::before {
+    display: none;
+  }
+}
+@container (max-width: 260px) {
+  .reset-bill svg {
+    display: none;
+  }
+  .reset-bill {
+    margin-left: 5px;
+  }
+}
 .bill-options {
   display: grid;
   gap: calc(var(--u) * 5);

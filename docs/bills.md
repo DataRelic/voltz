@@ -4,6 +4,8 @@
 
 **What would my home pay?** On **Bills**, choose your region and enter the kWh your supplier says you used over a year. Turn on **Include mains gas** only if you have a gas supply. For gas, copy the kWh from a bill. A reading in cubic metres or cubic feet needs converting first.
 
+**Using a shared screen?** Your entries stay in this tab as you switch views. On **Bills**, choose **Reset bill** to restore the example household. This clears your region, annual totals and every period you entered, even if you’ve since hidden the gas figures. Reloading also clears station searches.
+
 **What did people actually spend?** Choose **UK survey average** for the Office for National Statistics survey. This covers a different period and a wider range of homes than the calculator.
 
 **Why is my tariff higher than the wholesale price?** The APX figure on **Costs** is a trading index for a particular half hour. A supplier buys energy at many prices, often months ahead. Gas-fired power stations can set the wholesale electricity price when their output is needed. This is how gas prices can affect an all-electric home. A household only has a separate gas bill for gas supplied to the home. [Ofgem explains how wholesale prices reach bills](https://www.ofgem.gov.uk/blog/wholesale-energy-costs-and-your-bills).

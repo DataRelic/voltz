@@ -2,6 +2,7 @@
 <html lang="en-GB">
   <head>
     <meta charset="utf-8" />
+    <meta name="referrer" content="no-referrer" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#050d15" />
     <meta
@@ -122,32 +123,39 @@
       <section id="privacy">
         <h2>Privacy</h2>
         <p>
-          <strong>Your electricity and gas use stays in this tab.</strong> The bill calculator runs on
-          your device. Voltz doesn’t send your kWh, selected region or search terms to its server.
-          Reloading resets those entries.
+          <strong>Your bill stays in this tab.</strong> Voltz calculates the cost on your device. Your
+          electricity and gas use, region and station searches never go to the Voltz server. The app has
+          no accounts, cookies, ads or visitor analytics.
+        </p>
+        <h3>Using a shared screen?</h3>
+        <p>
+          Switching views keeps your figures handy. In the tab where you entered your figures, choose
+          <strong>Bills → Reset bill</strong> to clear your region and all your kWh entries, including
+          gas figures you’ve hidden. Reload that tab to clear your searches and bill together.
         </p>
         <p>
-          Voltz uses no tracking cookies, advertising, analytics or accounts. If you change the tour or
-          animation settings, the browser can remember just those choices in local storage. Clear the
-          site’s stored data to reset them.
+          Voltz asks your browser to leave these fields out of autofill. It keeps tour and animation
+          choices in memory only. If your browser allows it, Voltz removes the two display preferences
+          saved by older versions when you open the map.
         </p>
         <h3>What the server sees</h3>
         <p>
-          Your browser requests the app, fonts, map and public readings from this site. The server
-          fetches data from providers on a shared schedule. Looking at a wind farm or changing a bill
-          doesn’t send a request to a supplier.
+          Your browser gets the app, fonts, map and public readings from this site. The server fetches
+          data for everyone on a shared schedule. It asks for the weather at the same fixed points every
+          time. Voltz never asks for your device’s location.
         </p>
         <p>
           Network connections carry technical details such as an IP address, the requested path and
-          browser information. The Voltz application has no visitor database or access log. Hosting and
-          network operators may process or log these details to deliver and protect the service. Their
-          retention policies depend on the installation.
+          browser information. The Voltz application keeps no visitor records or request logs. It saves
+          public readings and the time it can next check the weather. Hosting and network operators may
+          log connection details separately under their own retention policies.
         </p>
         <h3>Sharing and external links</h3>
         <p>
           Share this hour prepares an image and text on your device using public grid readings only. You
-          choose whether to save, copy or send them. A service you choose to share with, or a website
-          you open from a source link, has its own privacy policy.
+          choose whether to save, copy or send them. Your browser and device control browsing history,
+          cached files, downloads and the clipboard. Sharing services and websites you open from here
+          have their own privacy policies.
         </p>
         <p>
           For a correction,
@@ -198,6 +206,7 @@
         <h3>Grid and markets</h3>
         <p>
           <a
+            rel="noreferrer"
             href="https://www.elexon.co.uk/bsc/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/"
             >Contains BMRS data © Elexon Limited copyright and database right 2026.</a
           >
@@ -205,65 +214,86 @@
           estimated values.
         </p>
         <p>
-          <a href="https://www.neso.energy/data-portal/neso-open-licence"
+          <a rel="noreferrer" href="https://www.neso.energy/data-portal/neso-open-licence"
             >Supported by National Energy SO Open Data</a
           >. NESO supplies demand and transfer reports, balancing costs, wind reductions and the
           distribution boundaries that Voltz simplifies for display. Voltz totals the
-          <a href="https://www.neso.energy/data-portal/historic-generation-mix">generation mix</a>,
-          <a href="https://www.neso.energy/data-portal/historic-demand-data">demand and cable data</a>
+          <a rel="noreferrer" href="https://www.neso.energy/data-portal/historic-generation-mix"
+            >generation mix</a
+          >,
+          <a rel="noreferrer" href="https://www.neso.energy/data-portal/historic-demand-data"
+            >demand and cable data</a
+          >
           and
-          <a href="https://www.neso.energy/data-portal/constraint-breakdown">costs of grid limits</a> by
-          month for History.
+          <a rel="noreferrer" href="https://www.neso.energy/data-portal/constraint-breakdown"
+            >costs of grid limits</a
+          >
+          by month for History.
         </p>
         <p>
           European prices come from
-          <a href="https://www.smard.de/en/">Bundesnetzagentur | SMARD.de</a> via
-          <a href="https://api.energy-charts.info/">Fraunhofer ISE Energy-Charts.info</a>. Voltz selects
-          delivery periods and displays the published prices in euros per MWh.
+          <a rel="noreferrer" href="https://www.smard.de/en/">Bundesnetzagentur | SMARD.de</a> via
+          <a rel="noreferrer" href="https://api.energy-charts.info/"
+            >Fraunhofer ISE Energy-Charts.info</a
+          >. Voltz selects delivery periods and displays the published prices in euros per MWh.
         </p>
         <h3>Weather, solar and carbon</h3>
         <p>
-          <a href="https://open-meteo.com/">Weather data by Open-Meteo</a>. Voltz interpolates the wind
-          field and plots wind speed and direction at 120 metres. The
-          <a href="https://open-meteo.com/en/terms">free weather service</a> is for non-commercial use.
+          <a rel="noreferrer" href="https://open-meteo.com/">Weather data by Open-Meteo</a>. Voltz
+          interpolates the wind field and plots wind speed and direction at 120 metres. The
+          <a rel="noreferrer" href="https://open-meteo.com/en/terms">free weather service</a> is for
+          non-commercial use.
         </p>
         <p>
-          <a href="https://www.solar.sheffield.ac.uk/pvlive/">Sheffield Solar PV_Live</a> estimates
-          solar generation. We show interval start times and convert MW to GW where appropriate.
-          <a href="https://carbonintensity.org.uk/">NESO Carbon Intensity</a> estimates regional
-          consumption mix and emissions. We group fuels and colour the regions.
+          <a rel="noreferrer" href="https://www.solar.sheffield.ac.uk/pvlive/"
+            >Sheffield Solar PV_Live</a
+          >
+          estimates solar generation. We show interval start times and convert MW to GW where
+          appropriate.
+          <a rel="noreferrer" href="https://carbonintensity.org.uk/">NESO Carbon Intensity</a> estimates
+          regional consumption mix and emissions. We group fuels and colour the regions.
         </p>
         <p>
           The SMARD prices, Open-Meteo weather, PV_Live solar estimates and Carbon Intensity data are
           used under
-          <a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution 4.0</a>.
+          <a rel="noreferrer" href="https://creativecommons.org/licenses/by/4.0/"
+            >Creative Commons Attribution 4.0</a
+          >.
         </p>
         <h3>Households and stations</h3>
         <p>
           Contains public sector information licensed under the
-          <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
+          <a
+            rel="noreferrer"
+            href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
             >Open Government Licence v3.0</a
-          >. <a href="https://www.ofgem.gov.uk/copyright">Ofgem</a> supplies cap rates and typical use.
-          The <a href="https://www.ons.gov.uk/">Office for National Statistics</a> supplies the Living
-          Costs and Food Survey. DESNZ supplies seasonal patterns, the Renewable Energy Planning
-          Database and DUKES. Crown Estate Scotland supplies Scottish offshore lease areas.
+          >. <a rel="noreferrer" href="https://www.ofgem.gov.uk/copyright">Ofgem</a> supplies cap rates
+          and typical use. The
+          <a rel="noreferrer" href="https://www.ons.gov.uk/">Office for National Statistics</a> supplies
+          the Living Costs and Food Survey. DESNZ supplies seasonal patterns, the Renewable Energy
+          Planning Database and DUKES. Crown Estate Scotland supplies Scottish offshore lease areas.
         </p>
         <p>
-          <a href="https://www.arcgis.com/home/item.html?id=22a1be6fb0c5416e9369f97743f387b1"
+          <a
+            rel="noreferrer"
+            href="https://www.arcgis.com/home/item.html?id=22a1be6fb0c5416e9369f97743f387b1"
             >Contains data provided by The Crown Estate that is protected by copyright and database
             rights.</a
           >
           The Crown Estate’s GIS licence governs offshore lease points for England and Wales and
           restricts certain commercial uses. See the
-          <a href="https://github.com/DataRelic/voltz/blob/main/docs/stations.md"
+          <a rel="noreferrer" href="https://github.com/DataRelic/voltz/blob/main/docs/stations.md"
             >station sources and corrections</a
           >.
         </p>
         <h3>Map</h3>
         <p>
           Voltz reprojects and recolours public-domain relief and coastlines from
-          <a href="https://www.naturalearthdata.com/">Natural Earth</a> and static night lights from
-          <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/"
+          <a rel="noreferrer" href="https://www.naturalearthdata.com/">Natural Earth</a> and static
+          night lights from
+          <a
+            rel="noreferrer"
+            href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/"
             >NASA Earth Observatory’s 2016 Black Marble</a
           >
           using Suomi NPP VIIRS data. The lights are geographic context and do not show live power use.
@@ -273,7 +303,8 @@
         <h2>Explore the data</h2>
         <p>
           <a href="/">Return to Voltz</a> and open Data sources for individual feeds and their most
-          recent checks. The <a href="https://github.com/DataRelic/voltz">repository</a> includes the
+          recent checks. The
+          <a rel="noreferrer" href="https://github.com/DataRelic/voltz">repository</a> includes the
           source code, methods and self-hosting instructions.
         </p>
       </section>

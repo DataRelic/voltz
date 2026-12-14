@@ -61,11 +61,23 @@ When updating the atlas, recheck these assignments and the coordinates of the se
 
 ## Weather and geography
 
-[Open-Meteo](https://open-meteo.com/en/docs) provides hourly modelled wind at 120 m for seven farm reference points and a nine-by-seven regional grid under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The map interpolates east and north wind components to avoid reversals across the 0° and 360° boundary. Map arrows point downwind. Wind speed and direction at sites come from the separate point samples. The model captures weather conditions, while the power forecast comes independently from Elexon. The free public API is for non-commercial use. Check [service terms](https://open-meteo.com/en/terms) before changing the deployment model.
+[Open-Meteo](https://open-meteo.com/en/docs) provides hourly modelled wind at 120 m for seven farm reference points and a nine-by-seven regional grid under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The map interpolates east and north wind components to avoid reversals across the 0° and 360° boundary. Map arrows point downwind. Wind speed and direction at sites come from the separate point samples. The model captures weather conditions, while the power forecast comes independently from Elexon.
 
 The basemap combines public-domain [Natural Earth](https://www.naturalearthdata.com/) coastlines and shaded relief with [NASA Earth Observatory Black Marble imagery from 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/). Lights are static. The atlas and vector overlays share an equal-area projection centred at 55° N and 0° E. Regional boundaries derive from the [2024 NESO DNO licence area dataset](https://www.neso.energy/data-portal/gis-boundaries-gb-dno-license-areas) and have been reprojected and simplified. The [NESO cost map](https://www.neso.energy/data-portal/thermal-constraint-costs) provides schematic boundary locations.
 
 `node scripts/basemap.mjs` rebuilds the two geographic assets. The command needs `unzip`, outbound access and space for the high-resolution raster files. It caches the downloads under `.cache/geo`. Station catalogue regeneration is [documented separately](stations.md). `npm run notices` refreshes the bundled software and font credits when dependencies change.
+
+### Open-Meteo usage
+
+The [free API terms](https://open-meteo.com/en/terms) cover non-commercial use, including ad-free, subscription-free personal projects. The [data licence](https://open-meteo.com/en/licence) requires credit and a description of changes. Keep the linked weather credit with the wind display and the interpolation notes in [Data sources](../src/components/Sources.tsx) and [Credits](../public/about.html#credits). The MIT licence covers the original Voltz code.
+
+The [server](../server/context.ts) sends one forecast request each hour with 70 fixed coordinates, wind speed and direction, 26 hours of history and 32 forecast hours. Visitors share these results. Their IP addresses and locations are never sent with the forecast request. [Open-Meteo counts each coordinate](https://github.com/open-meteo/open-meteo/issues/1295), so this batch uses an estimated 70 calls.
+
+- One server normally uses 70 × 24 = **1,680 calls a day**. Two servers together use about **3,360 a day**, or 104,160 in 31 days.
+- After a failure each server waits at least 30 minutes and honours longer waits requested on HTTP 429. Even at two attempts an hour on each of two servers, that gives 140 calls in a simultaneous batch, 280 an hour, 6,720 a day and 208,320 in 31 days.
+- The [free plan](https://open-meteo.com/en/pricing) lists limits of 600 per minute, 5,000 per hour, 10,000 per day and 300,000 per month. Leave room for other applications sharing the same IP address. Recheck the calculation if you change the coordinates, forecast length, variables, number of servers or schedule.
+
+Keep the [server state directory](running.md#settings) writable and persistent. The scheduler records the earliest next attempt in `wind-next-attempt` before making a request so a restart during an outage still respects the wait. Deleting the volume or resetting the clock can defeat that protection.
 
 ## Household estimates
 

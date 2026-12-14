@@ -8,6 +8,7 @@ import {
   RateLimit,
 } from '../server/context.ts'
 import { fetchNetworkCosts } from '../server/neso.ts'
+import { weatherInterval, weatherRetryFloor } from '../server/feeds.ts'
 import {
   regionCodes,
   weatherSites,
@@ -113,8 +114,29 @@ test('weather matches the 7 sites and 63 field points, excludes invalid hours', 
     },
   }))
   data[67].hourly.wind_direction_120m[2] = null
-  t.mock.method(globalThis, 'fetch', async () => Response.json(data))
+  const requests: URL[] = []
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    requests.push(new URL(input))
+    return Response.json(data)
+  })
   const rows = await fetchWeather()
+  assert.equal(requests.length, 1)
+  const url = requests[0]
+  assert.equal(url.origin + url.pathname, 'https://api.open-meteo.com/v1/forecast')
+  const params = url.searchParams
+  assert.equal(params.get('latitude'), points.map((p) => p.lat).join(','))
+  assert.equal(params.get('longitude'), points.map((p) => p.lon).join(','))
+  assert.equal(params.get('hourly'), 'wind_speed_120m,wind_direction_120m')
+  assert.equal(params.get('past_hours'), '26')
+  assert.equal(params.get('forecast_hours'), '32')
+  assert.equal(params.size, 7)
+  // One call per coordinate with these variables and this time range.
+  const normal = (points.length * 24 * HOUR) / weatherInterval
+  const twoInstances = 2 * points.length
+  const perHour = (twoInstances * HOUR) / weatherRetryFloor
+  assert.equal(normal, 1680)
+  assert.equal(perHour * 24, 6720)
+  assert.ok(twoInstances < 600 && perHour < 5000 && perHour * 24 < 10000 && perHour * 24 * 31 < 300000)
   assert.equal(rows.length, 25)
   assert.equal(rows[2].time, iso(3))
   assert.equal(rows[0].sites.length, 7)

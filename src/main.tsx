@@ -10,4 +10,26 @@ import './css/reductions.css'
 import './css/explanation.css'
 import './css/share.css'
 import './css/history.css'
-createRoot(document.getElementById('root')!).render(<App />)
+
+// Remove only the two display preferences saved by earlier versions. Storage
+// may be disabled, and other apps may share this origin.
+try {
+  localStorage.removeItem('voltz-tour')
+  localStorage.removeItem('voltz-motion')
+} catch {
+  // No storage access is required to use Voltz.
+}
+
+// All Voltz deep links use the fragment. Discard incoming tracking parameters.
+if (location.search) history.replaceState(null, '', location.pathname + location.hash)
+
+function mount() {
+  const root = createRoot(document.getElementById('root')!)
+  root.render(<App />)
+  // Don't leave a bill or a half-entered search in a frozen copy of this page.
+  window.addEventListener('pagehide', () => root.unmount(), { once: true })
+}
+mount()
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) mount()
+})

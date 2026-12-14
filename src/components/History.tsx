@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { electricityAtMonthRates, typicalUsage } from '../../shared/bills.ts'
 import { priceCaps } from '../../shared/caps.ts'
 import { money, num } from '../format.ts'
+import { publicData } from '../publicData.ts'
 import { css } from './Atoms.tsx'
 import { Outside } from './Sources.tsx'
 
@@ -117,9 +118,10 @@ export function History() {
   useEffect(() => {
     const controller = new AbortController()
     setError(false)
-    void fetch('/data/history.json', {
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
-    })
+    void publicData(
+      '/data/history.json',
+      AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
+    )
       .then(async (r) => {
         if (!r.ok) throw Error()
         const data: Month[] = await r.json()

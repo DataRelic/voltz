@@ -117,6 +117,10 @@ export function StationFinder() {
         <Search size={16} />
         <input
           type="search"
+          autoComplete="off"
+          spellCheck={false}
+          autoCapitalize="none"
+          autoCorrect="off"
           value={v.query}
           onChange={(e) => {
             v.setQuery(e.target.value)

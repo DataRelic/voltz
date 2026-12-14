@@ -20,7 +20,7 @@ No secrets or environment file are needed. Set these variables in the process en
 | `VOLTZ_SITE_URL` | Production server and Compose | Empty | Root URL of this installation, e.g. `https://grid.example.org`. The server uses this for absolute social preview links. Omit for local use. |
 | `HOST` | Node | `127.0.0.1` | Selects the network interface. |
 | `PORT` | Node | `5173` in development, `8080` in production | Changes the listener port. |
-| `VOLTZ_DATA_DIR` | Node | `$XDG_STATE_HOME/voltz/local` or `~/.local/state/voltz/local` | Writable directory for the server’s last successful readings. Compose sets this to `/data`. |
+| `VOLTZ_DATA_DIR` | Node | `$XDG_STATE_HOME/voltz/local` or `~/.local/state/voltz/local` | Writable directory for shared readings and the weather retry time. Compose sets this to `/data`. |
 | `VOLTZ_SCREENSHOTS` | Browser tools | `docs/images` for the gallery, disabled for UI tests | Redirects PNGs to a directory of your choice. Use `.cache/screens` for scratch captures. |
 
 For example, to move the host port to 8090, run either of these commands in a POSIX shell.
@@ -37,7 +37,13 @@ Give each server process its own state directory. Point multiple displays at the
 
 ### Sharing and privacy
 
-The [about page](../public/about.html) ships with the static assets and remains available at `/about.html` even while the collectors are starting. The site uses self-hosted fonts and map layers. If you add analytics, logging, a CDN or an account system, update the privacy information to cover your setup and identify who handles enquiries.
+The [privacy notice](../public/about.html#privacy) works at `/about.html` even while the collectors are starting. The production app serves its own fonts and map, sets no cookies and writes no access logs. Its logs describe startup, data collection and feed health. It stores shared readings and the time of the next permitted [weather request](context.md#open-meteo-usage). Visitor traffic never triggers upstream requests.
+
+The browser keeps bill entries, station searches and display choices in memory. Loading the map removes only the old `voltz-motion` and `voltz-tour` preferences if local storage is available. The app drops query parameters from the address bar after loading. The initial request still reaches the host, so leave personal details out of links. Use a route such as `/#bills` for a particular view.
+
+For private access, use a VPN or SSH tunnel. The [JSON requests](../src/publicData.ts) omit credentials and reject redirects, so an intermediary that requires browser cookies, HTTP authentication or a login redirect on those paths can prevent the map from loading. Use a dedicated hostname to avoid sending unrelated site cookies on page and asset requests.
+
+Check access logs and retention separately on any reverse proxy, CDN and hosting platform. Disable request logging and analytics where possible, and limit access to any required operational logs. If your installation collects visitor details, update the notice to explain what you collect, why, how long you keep it and who can answer questions.
 
 **Share this hour** creates a dated PNG and caption in the browser. The share sheet appears on devices that support sending files. Browser clipboard and sharing features usually need HTTPS or localhost. Downloading the PNG also works without clipboard permissions. An ordinary link to the app uses the undated [social preview](../public/voltz-preview.png). External services can only fetch it if they have access to your site.
 
@@ -92,16 +98,17 @@ If outbound access is restricted, the live collectors use HTTPS on `data.elexon.
 
 Use `main` to run a release and `dev` for contributions. The ordinary build needs no Python tooling, private platform access or raw geographic downloads. After `npm ci`, run `npm run check` to verify local references, notices, fixture tests, types and the production build. Docker also runs tests and the build before creating the runtime image.
 
-The [sharing checks](../scripts/share-test.ts) run the built app on a temporary loopback port with fixture data. They verify the PNG, copied text, native sharing payload, privacy, missing prices, replay, History and the weather credit. The full UI and accessibility suites expect a running, populated server. They exercise keyboard interaction, mobile layouts, price arithmetic, recovery and more. The accessibility suite uses axe. Simulated failures stay inside the test page.
+The [sharing checks](../scripts/share-test.ts) and [privacy checks](../scripts/privacy-test.ts) run the built app on a temporary loopback port with fixture data. They verify the PNG, copied text, native sharing payload, missing prices, replay, History and the weather credit. The privacy checks inspect network requests and browser storage, reset both fuels, navigate away and back, and exercise the app with storage blocked. The full UI and accessibility suites expect a running, populated server. They exercise keyboard interaction, mobile layouts, price arithmetic, recovery and more. The accessibility suite uses axe. Simulated failures stay inside the test page.
 
 ```sh
 npx playwright-core install chromium
 npm run test:share
+npm run test:privacy
 npm run test:ui
 npm run test:a11y
 ```
 
-The sharing tests default to Chromium. For a wider check, run `npx playwright-core install firefox webkit`, then `npm run test:share -- firefox` and `npm run test:share -- webkit`. These checks intercept the operating system share sheet and clipboard. They download a real file and send nothing to a destination.
+The sharing and privacy tests default to Chromium. For a wider check, run `npx playwright-core install firefox webkit`, then append `-- firefox` or `-- webkit` to either test command. The sharing tests intercept the operating system share sheet and clipboard. They download a real file and send nothing to a destination.
 
 The UI, accessibility and screenshot commands default to the dev server on port 5173. To use the production server, append its origin.
 

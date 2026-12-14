@@ -77,7 +77,25 @@ export function useBilling(clock: number) {
   // Markets always compares against the tariff in force today, independently
   // of a replayed wholesale price or a different quarter previewed on Bills.
   const retail = quarters.findIndex((q) => q.start <= today && today <= q.end)
+  const hasEntries =
+    region !== 'GB' ||
+    withGas ||
+    electricity.usage !== typicalUsage.electricity ||
+    gas.usage !== typicalUsage.gas ||
+    !!electricity.actual ||
+    !!gas.actual
+  function reset() {
+    // Reset both meters, including any hidden gas entries and period splits.
+    electricity.setUsage(typicalUsage.electricity)
+    gas.setUsage(typicalUsage.gas)
+    setWithGas(false)
+    setRegion('GB')
+    select(undefined)
+    setShowPast(true)
+  }
   return {
+    hasEntries,
+    reset,
     region,
     setRegion,
     electricity,

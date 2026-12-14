@@ -21,6 +21,37 @@ import {
 type Read<T> = (at: Date, prior?: T) => Promise<T>
 const day = 24 * HOUR
 const zero = (date: Date) => +date - (+date % day)
+// One Open-Meteo request covers 70 fixed points. Even during an outage, two
+// instances making at most two attempts per hour account for 6,720 calls/day.
+export const weatherInterval = HOUR
+export const weatherRetryFloor = 30 * MINUTE
+
+async function save(file: string, value: string) {
+  await writeFile(file + '.tmp', value, { mode: 0o600 })
+  await rename(file + '.tmp', file)
+}
+
+// Keep a single server-side deadline, independent of the last successful
+// readings. A restart during an outage must not start a fresh burst of retries.
+async function weatherWait(file: string) {
+  try {
+    const until = Number(await readFile(file, 'utf8'))
+    if (Number.isSafeInteger(until) && until > 0) return Math.max(0, until - Date.now())
+    console.warn('Ignoring an invalid weather retry deadline')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
+      console.warn('Could not read the weather retry deadline')
+  }
+  return 0
+}
+
+async function reserveWeather(file: string, delay: number) {
+  try {
+    await save(file, String(Date.now() + Math.ceil(delay)))
+  } catch (error) {
+    console.warn('Could not save weather retry deadline', (error as NodeJS.ErrnoException).code)
+  }
+}
 
 export function mergeFrames(prior: GridFrame[], next: GridFrame[], now: number): GridFrame[] {
   const history = new Map<string, GridFrame>()
@@ -168,10 +199,13 @@ export class Feeds {
 
   private schedule(run: () => void, delay: number) {
     if (this.stopped) return
+    // A long Retry-After must not overflow Node's timer and retry immediately.
+    const step = Math.min(delay, day)
     const handle = setTimeout(() => {
       this.timers.delete(handle)
-      run()
-    }, delay)
+      if (delay > step) this.schedule(run, delay - step)
+      else run()
+    }, step)
     handle.unref()
     this.timers.add(handle)
   }
@@ -188,6 +222,11 @@ export class Feeds {
     }
   }
 
+  private markFailed(key: Key) {
+    if (!this.snapshot.failed.includes(key))
+      this.snapshot = { ...this.snapshot, failed: [...this.snapshot.failed, key] }
+  }
+
   async connect<K extends Key>(key: K, load: Read<Collections[K]>, refresh: Refresh): Promise<void> {
     const version = ['regions', 'balancing', 'transfers'].includes(key) ? 'v2' : 'v1'
     const file = path.join(this.dir, version + '-' + key + '.json')
@@ -200,9 +239,14 @@ export class Feeds {
         console.warn('Ignoring unreadable cache for', key)
     }
     const europe = euroZones.some((zone) => zone === key)
+    const weatherDeadline = key === 'wind' ? path.join(this.dir, 'wind-next-attempt') : undefined
     let failures = 0
     const run = async () => {
       if (this.stopped) return
+      if (weatherDeadline) {
+        await reserveWeather(weatherDeadline, weatherRetryFloor)
+        if (this.stopped) return
+      }
       if (europe) {
         // One queue for all price zones, including retries. The public price
         // endpoint has a shared per-IP quota of two requests per minute.
@@ -220,8 +264,7 @@ export class Feeds {
         if (failures || !(await fileExists(file))) console.info('Received', key, 'at', entry.updated)
         failures = 0
         try {
-          await writeFile(file + '.tmp', JSON.stringify(entry), { mode: 0o600 })
-          await rename(file + '.tmp', file)
+          await save(file, JSON.stringify(entry))
         } catch (e) {
           console.error('Cache write failed for', key, (e as NodeJS.ErrnoException).code)
         }
@@ -233,8 +276,11 @@ export class Feeds {
           delay = Math.max(delay, error.afterMs)
           if (europe) this.europeAvailable = Date.now() + delay
         }
-        if (!this.snapshot.failed.includes(key))
-          this.snapshot = { ...this.snapshot, failed: [...this.snapshot.failed, key] }
+        if (weatherDeadline) {
+          delay = Math.max(weatherRetryFloor, delay)
+          await reserveWeather(weatherDeadline, delay)
+        }
+        this.markFailed(key)
         console.warn(
           'Feed unavailable',
           key,
@@ -246,8 +292,12 @@ export class Feeds {
         this.schedule(run, delay)
       }
     }
+    const wait = weatherDeadline ? await weatherWait(weatherDeadline) : 0
     const delay = nextDelay(new Date(), this.snapshot.feeds[key]?.updated, refresh)
-    this.schedule(run, Math.max(refresh.offset ?? 0, delay))
+    // A restart while a due weather refresh is blocked by its retry deadline
+    // must keep showing "Retrying". A normal fresh cache has its own delay.
+    if (wait > 0 && delay === 0) this.markFailed(key)
+    this.schedule(run, Math.max(refresh.offset ?? 0, delay, wait))
   }
 
   async start() {
@@ -260,7 +310,7 @@ export class Feeds {
       }),
       this.connect('solar', fetchSolar, { interval: 10 * MINUTE }),
       this.connect('regions', fetchIntensity, { interval: 12 * MINUTE }),
-      this.connect('wind', fetchWeather, { interval: HOUR }),
+      this.connect('wind', fetchWeather, { interval: weatherInterval }),
       this.connect('transfers', fetchTransfers, {
         interval: 6 * HOUR,
         dailyAt: 8 * HOUR + 36 * MINUTE,

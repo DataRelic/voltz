@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { CYCLE, HOUR, STALE, type Snapshot } from '../shared/snapshot.ts'
 import { useBilling } from './billing.ts'
+import { publicData, type DataPath } from './publicData.ts'
 import { findAt, historyEnding } from '../shared/power.ts'
 import { compareReductions, farmLocations } from '../shared/reductions.ts'
 import { latestPricedHour } from '../shared/evidence.ts'
@@ -49,23 +50,9 @@ const initialCostView = (): CostView =>
   page() === 'network' ? 'Network' : page() === 'balancing' ? 'Balancing' : 'Markets'
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 export const TOUR_TIME = 30000
-export function setting(name: string) {
-  try {
-    return localStorage.getItem('voltz-' + name)
-  } catch {
-    return null
-  }
-}
-export function remember(name: string, value: string) {
-  try {
-    localStorage.setItem('voltz-' + name, value)
-  } catch {
-    /* Private browsing. */
-  }
-}
 
-async function json<T>(url: string, signal: AbortSignal): Promise<T> {
-  const response = await fetch(url, { signal, cache: 'no-cache' })
+async function json<T>(url: DataPath, signal: AbortSignal): Promise<T> {
+  const response = await publicData(url, signal)
   if (!response.ok) throw new Error('HTTP ' + response.status)
   return response.json()
 }
@@ -87,10 +74,10 @@ export function useSnapshot() {
       ctrl = current
       let delay = 25_000
       try {
-        const res = await fetch('/api/snapshot', {
-          signal: AbortSignal.any([current.signal, AbortSignal.timeout(12000)]),
-          cache: 'no-cache',
-        })
+        const res = await publicData(
+          '/api/snapshot',
+          AbortSignal.any([current.signal, AbortSignal.timeout(12000)]),
+        )
         if (!res.ok) throw new Error('HTTP ' + res.status)
         const etag = res.headers.get('etag')
         if (!etag || etag !== previous) {
@@ -145,9 +132,7 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
     page() === 'history' ? 'history' : initialTopic() ? 'why' : null,
   )
   const [topic, setTopic] = useState<Topic>(() => initialTopic() ?? 'Imports')
-  const [tour, setTour] = useState(
-    () => !location.hash && !reducedMotion() && setting('tour') !== 'off',
-  )
+  const [tour, setTour] = useState(() => !location.hash && !reducedMotion())
   const [cursor, setCursor] = useState<number | null>(null)
   const [playing, setPlaying] = useState(false)
   const [expanded, setExpanded] = useState(false)
@@ -175,7 +160,7 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
   const [mapKey, setMapKey] = useState(0)
   const [showPlaces, setShowPlaces] = useState(true)
   const [showRoutes, setShowRoutes] = useState(true)
-  const [motion, setMotion] = useState(() => !reducedMotion() && setting('motion') !== 'off')
+  const [motion, setMotion] = useState(() => !reducedMotion())
   const [focus, setFocus] = useState<{ lon: number; lat: number; zoom: number } | null>(null)
   const feeds = data.feeds
   const [openedAt] = useState(clock)
@@ -306,7 +291,7 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
 
   function tourSwitch() {
     if (!tour) {
-      if (location.hash) window.history.replaceState(null, '', location.pathname + location.search)
+      if (location.hash) window.history.replaceState(null, '', location.pathname)
       window.scrollTo(0, 0)
       setArea('GB')
       now()
@@ -328,7 +313,6 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
       setFarmCode(undefined)
       resetMap()
     }
-    remember('tour', tour ? 'off' : 'on')
     setTour(!tour)
   }
   useEffect(() => {
@@ -403,7 +387,6 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
     setDialog(null)
   }
   function toggleMotion() {
-    remember('motion', motion ? 'off' : 'on')
     setMotion(!motion)
   }
   const plan = findAt(feeds.plans?.data, time, HOUR / 2)

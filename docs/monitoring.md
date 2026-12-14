@@ -21,6 +21,8 @@ A reported refresh failure is a warning immediately, including a failure of just
 
 On startup, a missing feed starts in `starting` for one minute for grid, five minutes for European zones sharing a rate-limited queue, and three minutes elsewhere. After grace, a missing grid is critical. Other missing feeds become warnings and then critical at their respective refresh-age critical limit from process start. Explicit failures and timestamps on cached data are evaluated from startup.
 
+Open-Meteo retries are at least 30 minutes apart. A provider rate limit can extend the wait. If a weather refresh is due but the [saved retry time](context.md#open-meteo-usage) is still ahead, **Data sources** continues to show **Retrying** after a restart. The server keeps the last successful forecast available.
+
 | Data check | Warning | Critical |
 | --- | --- | --- |
 | Grid interval start | 20 min old | 45 min old |
