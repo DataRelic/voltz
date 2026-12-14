@@ -473,6 +473,14 @@ async function explainer() {
       if (tab === 'Imports' && hour) await dialog.locator('summary').click()
       const overflow = await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)
       assert.ok(overflow <= 1, tab + ' overflows by ' + overflow + 'px at ' + width)
+      const wrapped = await dialog.locator('.money-table td').evaluateAll((cells) =>
+        cells.some((cell) => {
+          const range = document.createRange()
+          range.selectNodeContents(cell)
+          return new Set([...range.getClientRects()].map((rect) => rect.top)).size > 1
+        }),
+      )
+      assert.equal(wrapped, false, tab + ' splits monetary amounts at ' + width)
     }
   }
   await p.close()

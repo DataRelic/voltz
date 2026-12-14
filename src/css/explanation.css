@@ -389,6 +389,7 @@ dialog.explainer {
 .money-table td {
   font: 500 13px var(--mono);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .money-table th:first-child {
   text-align: left;
