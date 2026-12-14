@@ -96,7 +96,7 @@ npm run test:a11y -- http://127.0.0.1:8080/
 VOLTZ_SCREENSHOTS=.cache/screens npm run screenshots -- http://127.0.0.1:8080/
 ```
 
-Run `npm run screenshots` without `VOLTZ_SCREENSHOTS` to replace the five README images. The [capture script](../scripts/screenshots.ts) uses one real response for all views and includes mains gas on Bills. Check the images and update the dated example in the README together.
+Run `npm run screenshots` without `VOLTZ_SCREENSHOTS` to refresh the five README images and the Costs example in the household guide. The [capture script](../scripts/screenshots.ts) uses one real response for all views and includes mains gas on Bills. Check the images and update the dated examples in both documents together.
 
 For occasional maintenance, see the [station rebuild](stations.md#rebuild), [map and weather notes](context.md#weather-and-geography), [Ofgem and ONS verification](bills.md#checking-and-updating-the-figures), [Elexon notes](grid.md) and [NESO calculations](neso.md). Refresh third-party notices with `npm run notices` after changing dependencies.
 

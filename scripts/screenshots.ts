@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
+import { euroZones } from '../shared/context.ts'
 import type { Snapshot } from '../shared/snapshot.ts'
 
 // Capture the interface against a single real snapshot. This keeps the grid
@@ -13,11 +14,14 @@ const snapshot: Snapshot = await response.json()
 const { feeds } = snapshot
 if (!feeds.grid?.data.length || !feeds.wind || !feeds.market?.data.price.length || !feeds.regions)
   throw new Error('Wait for grid, wind, price and regional data, then try again.')
+if (euroZones.some((zone) => !feeds[zone]?.data.prices.length))
+  throw new Error('Wait for the five European price feeds before capturing the Costs map.')
 const screens = {
   generation: '.station-row',
   flows: '.country-label.no',
   wind: '.wind-label',
   demand: '.district-label',
+  costs: '.market-row',
   bills: '.bill-row',
 }
 const images = new Map<string, Buffer>()

@@ -8,6 +8,10 @@
 
 **Why is my tariff higher than the wholesale price?** The APX figure on **Costs** is a trading index for a particular half hour. A supplier buys energy at many prices, often months ahead. Gas-fired power stations can set the wholesale electricity price when their output is needed. This is how gas prices can affect an all-electric home. A household only has a separate gas bill for gas supplied to the home. [Ofgem explains how wholesale prices reach bills](https://www.ofgem.gov.uk/blog/wholesale-energy-costs-and-your-bills).
 
+[![The Costs screen shows a 14.24p wholesale price above the home price of 26.32p per kWh plus the daily charge](images/costs.png)](images/costs.png)
+
+On 14 December 2026 the **10:00–10:30** wholesale index was **14.24p/kWh**. The blue **Home electricity** panel shows the rate that applies to the example household, **26.32p/kWh plus 54.83p a day**. Subtracting these unit prices would miss both the supplier’s advance purchases and the other costs included in a household tariff. Select the blue panel to use your own region and annual kWh.
+
 ## A worked example
 
 These figures use **14 December 2026** as the comparison date and GB average capped Direct Debit rates. The household uses [Ofgem’s typical annual quantities](https://www.ofgem.gov.uk/sites/default/files/2026-05/Review%20of%20typical%20domestic%20consumption%20values%20decision.pdf#page=7) of 2,500 kWh of electricity and, where connected, 9,500 kWh of gas. Keeping consumption the same isolates the effect of price changes.
