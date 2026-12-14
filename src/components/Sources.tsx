@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
-import { stationAttributions, stationSources } from '../../shared/stations.ts'
+import { bmrsCredit, bmrsLicence, stationAttributions, stationSources } from '../../shared/stations.ts'
 import { survey, typicalUsageSource, usageSource } from '../../shared/bills.ts'
 import { priceCaps } from '../../shared/caps.ts'
 import { benchmarkSource } from '../../shared/benchmark.ts'
@@ -8,7 +8,7 @@ import { references } from '../../shared/evidence.ts'
 import { euroZones } from '../../shared/context.ts'
 import type { Key } from '../../shared/snapshot.ts'
 import { useVoltz } from '../session.tsx'
-import { atTime, zone } from '../format.ts'
+import { atTime, billDates, zone } from '../format.ts'
 import { Kicker } from './Atoms.tsx'
 
 export function Outside({ href, children }: { href: string; children: ReactNode }) {
@@ -34,7 +34,8 @@ const sources: [Key, string, string][] = [
   [
     'balancing',
     'NESO · Daily balancing costs',
-    neso + 'daily-balancing-costs-balancing-services-use-of-system',
+    // The public portal omits "of" here. The CKAN catalogue ID in server/neso.ts includes it.
+    neso + 'daily-balancing-costs-balancing-services-use-system',
   ],
   ['network', 'NESO · Cost of grid limits', neso + 'constraint-breakdown'],
   ['constraints', 'NESO · Power line limits', neso + 'thermal-constraint-costs'],
@@ -47,7 +48,16 @@ const sources: [Key, string, string][] = [
 
 export function Sources() {
   const v = useVoltz()
-  const market = v.market
+  const checks = v.monitoring.checks
+  const rate = checks.find((c) => c.id === 'ofgem')
+  const market = checks.filter((c) => c.id.startsWith('market.') && c.issues.length)
+  const series: Record<string, string> = {
+    'market.demand': 'demand',
+    'market.frequency': 'grid frequency',
+    'market.price': 'the wholesale price',
+    'market.demandForecast': 'the demand forecast',
+    'market.windForecast': 'the wind forecast',
+  }
   return (
     <>
       <Kicker>Great Britain · All times UK</Kicker>
@@ -65,6 +75,23 @@ export function Sources() {
           automatically.
         </p>
       )}
+      {rate && (
+        <p className={rate.status !== 'ok' ? 'notice' : undefined}>
+          {rate.status === 'critical' ? 'Today’s rates are unavailable. ' : ''}
+          {rate.ratesThrough &&
+            'Household rates from Ofgem cover dates up to ' +
+              billDates(rate.ratesThrough, rate.ratesThrough) +
+              '.'}
+          {rate.status === 'warning' && ' The next quarter’s rates are due for an update.'}
+        </p>
+      )}
+      <div className="source-links">
+        <Outside href="/about.html#privacy">Privacy &amp; disclaimers</Outside>
+        <Outside href="/about.html#credits">Licences</Outside>
+        <Outside href="https://github.com/DataRelic/voltz/issues/new?template=data.yml">
+          Report a figure
+        </Outside>
+      </div>
       <div className="data-status">
         <div className="caption">
           <span>Source</span>
@@ -73,21 +100,34 @@ export function Sources() {
         {sources.map(([key, title, href]) => {
           const entry = v.feeds[key],
             failed = v.data.failed.includes(key)
+          const issue = checks.find((c) => c.id === key)?.issues.find((i) => i.severity !== 'starting')
           return (
             <div key={key} className="source-row">
               <Outside href={href}>{title}</Outside>
-              <span className={failed ? 'notice' : ''}>
-                {failed ? 'Retrying ' : ''}
-                {entry ? atTime(entry.updated) : !failed ? 'Pending' : '—'}
+              <span className={issue ? 'notice' : ''}>
+                {issue && (
+                  <small>
+                    {failed
+                      ? 'Retrying'
+                      : !entry
+                        ? 'Unavailable'
+                        : issue.code === 'coverage-ending'
+                          ? issue.severity === 'critical'
+                            ? 'Forecast expired'
+                            : 'Forecast ending'
+                          : 'Delayed'}
+                  </small>
+                )}
+                {entry ? atTime(entry.updated) : !issue ? 'Pending' : '—'}
               </span>
             </div>
           )
         })}
       </div>
-      {!!market?.warnings.length && (
+      {market.length > 0 && (
         <p className="notice">
-          Waiting for fresh {market.warnings.map((x) => x.series).join(', ')} data. Previous readings
-          may still be visible.
+          Waiting for updates to {new Intl.ListFormat('en-GB').format(market.map((c) => series[c.id]))}.
+          Previous readings may still be visible.
         </p>
       )}
       <p>
@@ -199,7 +239,7 @@ export function Sources() {
       <Outside href={references.costs}>Ofgem · Electricity cost allowances (XLSX)</Outside>
       <Outside href={references.level}>Ofgem · Final cap adjustments (XLSX)</Outside>
       <h3>Map and data credits</h3>
-      <Outside href="/LICENSES.txt">Software and font licences</Outside>
+      <Outside href="/LICENSES.txt">Voltz MIT licence, third-party software and fonts</Outside>
       <p>
         Geography combines Natural Earth coastlines and shaded relief with NASA’s 2016 Black Marble
         lights, reprojected and recoloured for this map. The lights are a static geographic reference.
@@ -215,12 +255,14 @@ export function Sources() {
         <Outside href={neso + 'neso-open-licence'}>Supported by National Energy SO Open Data</Outside>
         {stationAttributions.map((a) => (
           <Outside key={a.url} href={a.url}>
-            {a.text}
+            {a.url === bmrsLicence && new Date(v.current).getUTCFullYear() > 2026
+              ? bmrsCredit('2026–' + new Date(v.current).getUTCFullYear())
+              : a.text}
           </Outside>
         ))}
         <Outside href="https://creativecommons.org/licenses/by/4.0/">
           CC BY 4.0 · Sheffield Solar PV_Live, NESO Carbon Intensity, Open-Meteo, Bundesnetzagentur |
-          SMARD.de via Energy-Charts
+          SMARD.de via Energy-Charts.info
         </Outside>
       </p>
     </>

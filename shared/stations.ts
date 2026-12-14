@@ -74,6 +74,11 @@ export const stationSources = {
 
 export { stationSources as sources }
 
+export const bmrsLicence =
+  'https://www.elexon.co.uk/bsc/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/'
+export const bmrsCredit = (year: number | string) =>
+  'Contains BMRS data © Elexon Limited copyright and database right ' + year + '.'
+
 export const stationAttributions = [
   {
     text: 'Contains public sector information from DESNZ and Crown Estate Scotland licensed under the Open Government Licence v3.0.',
@@ -84,8 +89,8 @@ export const stationAttributions = [
     url: 'https://www.arcgis.com/home/item.html?id=22a1be6fb0c5416e9369f97743f387b1',
   },
   {
-    text: 'Contains BMRS data © Elexon Limited copyright and database right 2026.',
-    url: 'https://www.elexon.co.uk/bsc/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/',
+    text: bmrsCredit(2026),
+    url: bmrsLicence,
   },
 ] as const
 

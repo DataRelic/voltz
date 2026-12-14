@@ -120,7 +120,10 @@ export function WindSites() {
     <section className="wind-sites">
       <PanelHeading>Wind at turbine height</PanelHeading>
       <p className="note">
-        Estimated speed at 120 m · {v.weather ? atTime(v.weather.time) : 'unavailable'}
+        <a className="weather-source" href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+          Open-Meteo
+        </a>
+        {' · '}120 m · {v.weather ? atTime(v.weather.time) : 'unavailable'}
       </p>
       <div className="wind-list">
         {weatherSites.map((place, i) => {

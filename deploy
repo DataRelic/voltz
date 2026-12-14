@@ -11,6 +11,7 @@ eval "$settings"
 case " ${CORETEX_LOCK_HELD:-} " in *" $1 "*) ;; *) exec 9>"${CORETEX_SECRETS_FILE%/*}/$1.lock" && flock -n 9 || { echo "another deploy of $1 is running" >&2; exit 1; };; esac
 
 export VOLTZ_PORT="${CORETEX_PORT_WEB:?missing Coretex port}"
+export VOLTZ_SITE_URL="${CORETEX_URL:?missing Coretex URL}"
 export CORETEX_SLUG CORETEX_SECRETS_FILE CORETEX_APP_SECRETS_FILE
 revision=$(git rev-parse --short=12 HEAD)
 repository="${CORETEX_SLUG}-web"

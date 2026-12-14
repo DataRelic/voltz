@@ -226,6 +226,11 @@ export function Atlas() {
           {v.reductions && <ReductionLayer view={view} />}
           {stations && <StationLayer view={view} points={points} hovered={hover} />}
           {wind && <WindLayer view={view} />}
+          {wind && (
+            <a className="wind-credit" href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+              <span>Weather by </span>Open-Meteo
+            </a>
+          )}
           {demand && <DemandLayer view={view} />}
           {bills && <RegionLayer view={view} />}
         </>

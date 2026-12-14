@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { ChevronRight, X } from 'lucide-react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useVoltz, type Dialog } from '../session.tsx'
 import { atTime, farmName, flowMw, gw, largeMoney, money, num, unitPower, zone } from '../format.ts'
 import {
@@ -27,12 +27,17 @@ import {
 } from './Atoms.tsx'
 import { Sources, Outside } from './Sources.tsx'
 import { Explanation } from './Explanation.tsx'
+import { ShareHour } from './ShareHour.tsx'
+import { History } from './History.tsx'
 import { BidAmounts } from './BidAmounts.tsx'
 import { references } from '../../shared/evidence.ts'
 
 const titles: Record<NonNullable<Dialog>, string> = {
   why: 'Why is electricity so expensive?',
   sources: 'Data sources & methods',
+  history: 'Britain’s electricity history',
+  share: 'Share this hour',
+  shareLatest: 'Share this hour',
   regions: 'Demand across Britain',
   cuts: 'Wind reductions',
   power: 'How to read the power figures',
@@ -47,18 +52,30 @@ const titles: Record<NonNullable<Dialog>, string> = {
 export function Dialogs() {
   const v = useVoltz()
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  const previous = useRef(v.dialog)
+  useLayoutEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
     return () => dialog.close()
   }, [])
-  useEffect(() => {
-    if (ref.current) ref.current.scrollTop = 0
+  useLayoutEffect(() => {
+    const dialog = ref.current!
+    dialog.scrollTop = 0
+    // Sharing from the explanation swaps the dialog contents in place.
+    // Keep keyboard focus on a visible control in both directions.
+    if (v.dialog === 'shareLatest')
+      dialog.querySelector<HTMLButtonElement>('.modal-header button')?.focus()
+    if (previous.current === 'shareLatest' && v.dialog === 'why')
+      dialog.querySelector<HTMLButtonElement>('.share-trigger')?.focus()
+    previous.current = v.dialog
   }, [v.dialog, v.topic])
   if (!v.dialog) return null
   const Component = {
     why: Explanation,
     sources: Sources,
+    history: History,
+    share: ShareHour,
+    shareLatest: ShareHour,
     regions: Regions,
     cuts: WindCuts,
     cables: CableTable,
@@ -70,6 +87,7 @@ export function Dialogs() {
     power: PowerGuide,
   }[v.dialog]
   const close = () => {
+    if (v.dialog === 'shareLatest') return v.setDialog('why')
     if (v.reductions) v.setNeighbour(undefined)
     v.setDialog(null)
   }
@@ -79,7 +97,15 @@ export function Dialogs() {
       aria-labelledby="modal-heading"
       className={
         'scroll-area' +
-        (v.dialog === 'why' ? ' explainer' : Component === Bills ? ' household-guide' : '')
+        (v.dialog === 'why'
+          ? ' explainer'
+          : Component === Bills
+            ? ' household-guide'
+            : Component === ShareHour
+              ? ' share-dialog'
+              : Component === History
+                ? ' history-dialog'
+                : '')
       }
       onCancel={(e) => {
         e.preventDefault()
@@ -92,13 +118,17 @@ export function Dialogs() {
       <div className="modal-body">
         <div className="modal-header">
           <h2 id="modal-heading">{titles[v.dialog]}</h2>
-          <button className="icon-btn" onClick={close} aria-label="Close dialog">
-            <X />
+          <button
+            className="icon-btn"
+            onClick={close}
+            aria-label={v.dialog === 'shareLatest' ? 'Back to explanation' : 'Close dialog'}
+          >
+            {v.dialog === 'shareLatest' ? <ChevronLeft /> : <X />}
           </button>
         </div>
         <div className="modal-inner">
           <Component />
-          {v.dialog !== 'sources' && v.dialog !== 'why' && (
+          {v.dialog !== 'sources' && v.dialog !== 'why' && Component !== ShareHour && (
             <More onClick={() => v.open('sources')}>All data sources &amp; update times</More>
           )}
         </div>

@@ -8,6 +8,7 @@ import components from './allowances.json' with { type: 'json' }
 // The signed GB index prices each five-minute interval. Neither the rates nor
 // the transaction counterparties of the individual contracts are public here.
 interface ValuedCable {
+  id: string
   name: string
   imported: number
   exported: number
@@ -28,6 +29,7 @@ export function latestPricedHour(grid: GridFrame[], prices: TimedValue[]) {
     const end = t + CYCLE
     const start = end - HOUR
     const rows = new Map<string, ValuedCable>()
+    const rates: TimedValue[] = []
     let complete = true
     for (const [j, frame] of frames.entries()) {
       const at = start + j * CYCLE
@@ -42,9 +44,11 @@ export function latestPricedHour(grid: GridFrame[], prices: TimedValue[]) {
         complete = false
         break
       }
+      if (rates.at(-1)?.time !== price.time) rates.push(price)
       for (const [id, mw] of Object.entries(frame.links)) {
         if (!Number.isFinite(mw)) return
         const row = rows.get(id) ?? {
+          id,
           name: cables.find((c) => c.id === id)?.name ?? id,
           imported: 0,
           exported: 0,
@@ -68,6 +72,7 @@ export function latestPricedHour(grid: GridFrame[], prices: TimedValue[]) {
       start,
       end,
       links,
+      rates,
       imported: sum(links.map((l) => l.imported)),
       exported: sum(links.map((l) => l.exported)),
       imports: sum(links.map((l) => l.imports)),
@@ -75,6 +80,19 @@ export function latestPricedHour(grid: GridFrame[], prices: TimedValue[]) {
       behind: newest - t,
     }
   }
+}
+
+export type PricedHour = NonNullable<ReturnType<typeof latestPricedHour>>
+
+/** A replayed five-minute interval must be the final reading on its card. */
+export function replayHour(grid: GridFrame[], prices: TimedValue[], intervalStart: number) {
+  const end = intervalStart + CYCLE
+  const frames = grid.filter((f) => {
+    const t = Date.parse(f.time)
+    return t >= end - HOUR && t < end
+  })
+  const hour = latestPricedHour(frames, prices)
+  return hour?.end === end ? hour : undefined
 }
 
 export function bottleneckCost(day: ConstraintDay) {

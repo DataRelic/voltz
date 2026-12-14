@@ -1,9 +1,12 @@
 {
   "name": "voltz",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "description": "A live map of Great Britain’s electricity grid, wholesale prices and household energy bills.",
   "repository": "github:DataRelic/voltz",
+  "homepage": "https://voltz.datarelic.dev/",
+  "bugs": "https://github.com/DataRelic/voltz/issues",
   "type": "module",
   "engines": {
     "node": ">=24.12"
@@ -12,11 +15,14 @@
     "dev": "node server/index.ts --dev",
     "start": "node server/index.ts",
     "build": "npm run typecheck && vite build",
+    "check": "node scripts/notices.mjs --check && node scripts/check-docs.mjs && npm test && npm run build",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
     "test:ui": "node scripts/ui-test.ts",
+    "test:share": "node scripts/share-test.ts",
     "test:a11y": "node scripts/accessibility.ts",
     "screenshots": "node scripts/screenshots.ts",
+    "social": "node scripts/social.ts",
     "notices": "node scripts/notices.mjs",
     "format": "prettier --write src server shared tests 'scripts/*.{mjs,ts}' vite.config.ts tsconfig.json package.json compose.yaml compose.coretex.yaml index.html"
   },

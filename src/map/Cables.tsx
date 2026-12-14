@@ -1,26 +1,12 @@
 import { useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { MINUTE } from '../../shared/snapshot.ts'
-import { findAt, neighbours, netFor, type Cable } from '../../shared/power.ts'
+import { findAt, neighbours, netFor } from '../../shared/power.ts'
 import type { Point } from '../../shared/geo.ts'
 import { useVoltz } from '../session.tsx'
 import { euros, flowMw } from '../format.ts'
 import { flowDirection, flowColour, css } from '../components/Atoms.tsx'
-import { locate, type View } from './camera.ts'
-
-function curve(c: Cable, view: View, reverse: boolean) {
-  let a = view.xy(c.from),
-    b = view.xy(c.to)
-  const dx = b[0] - a[0],
-    dy = b[1] - a[1]
-  const length = Math.hypot(dx, dy)
-  const bend = (view.scale * c.bend) / length
-  const k = [(a[0] + b[0]) / 2 - dy * bend, (a[1] + b[1]) / 2 + dx * bend]
-  if (reverse) [a, b] = [b, a]
-  const mid: Point = [(a[0] + 2 * k[0] + b[0]) / 4, (a[1] + 2 * k[1] + b[1]) / 4]
-  const angle = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI
-  return { a, b, mid, length, angle, d: 'M' + a.join(',') + 'Q' + k.join(',') + ' ' + b.join(',') }
-}
+import { curve, locate, type View } from './camera.ts'
 
 function DirectionArrows({
   route,

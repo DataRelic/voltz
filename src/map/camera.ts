@@ -1,5 +1,6 @@
 import type { Scene } from '../session.tsx'
 import { project, type Point } from '../../shared/geo.ts'
+import type { Cable } from '../../shared/power.ts'
 import { clamp } from '../format.ts'
 
 export interface Dimensions {
@@ -59,4 +60,19 @@ export function zoomAt(
 }
 export function locate([left, top]: Point) {
   return { left, top }
+}
+
+// Use the same cable geometry on the interactive map and shared PNGs.
+export function curve(c: Cable, view: Pick<View, 'xy' | 'scale'>, reverse: boolean) {
+  let a = view.xy(c.from),
+    b = view.xy(c.to)
+  const dx = b[0] - a[0],
+    dy = b[1] - a[1]
+  const length = Math.hypot(dx, dy)
+  const bend = (view.scale * c.bend) / length
+  const k: Point = [(a[0] + b[0]) / 2 - dy * bend, (a[1] + b[1]) / 2 + dx * bend]
+  if (reverse) [a, b] = [b, a]
+  const mid: Point = [(a[0] + 2 * k[0] + b[0]) / 4, (a[1] + 2 * k[1] + b[1]) / 4]
+  const angle = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI
+  return { a, b, k, mid, length, angle, d: 'M' + a.join(',') + 'Q' + k.join(',') + ' ' + b.join(',') }
 }

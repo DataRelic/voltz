@@ -7,12 +7,14 @@ import {
   Database,
   PlugZap,
   House,
+  History,
   Info,
   Maximize,
   Minimize,
   Pause,
   Play,
   RotateCw,
+  Share2,
   Wind,
   Zap,
 } from 'lucide-react'
@@ -353,21 +355,34 @@ function ReadingStamp() {
 function Footer() {
   const v = useVoltz()
   const issues =
-    v.offline || v.delayed || v.data.failed.length || v.market?.warnings.length || v.resourceError
+    v.offline || v.delayed || v.resourceError || ['critical', 'warning'].includes(v.monitoring.status)
   return (
     <footer>
-      <span className="stamp">
-        <span className="dot" />
-        <ReadingStamp />
-      </span>
+      <div className="period-tools">
+        <span className="stamp">
+          <span className="dot" />
+          <ReadingStamp />
+        </span>
+        <button className="history-trigger" onClick={() => v.open('history')} aria-haspopup="dialog">
+          <History size={15} /> History
+        </button>
+      </div>
       <Insight />
-      <button
-        className={'sources-button' + (issues ? ' notice' : '')}
-        onClick={() => v.open('sources')}
-        title="Sources, update times and methods"
-      >
-        {issues ? <CircleAlert /> : <Database />}Data sources
-      </button>
+      <div className="footer-actions">
+        <button className="share-trigger" onClick={() => v.open('share')} aria-haspopup="dialog">
+          <Share2 size={14} /> Share this hour
+        </button>
+        <button
+          className={'sources-button' + (issues ? ' notice' : '')}
+          onClick={() => v.open('sources')}
+          title="Sources, update times and methods"
+        >
+          {issues ? <CircleAlert /> : <Database />}Data sources
+        </button>
+        <a href="/about.html#privacy" target="_blank" rel="noreferrer">
+          Privacy
+        </a>
+      </div>
     </footer>
   )
 }
@@ -466,6 +481,9 @@ export default function App() {
             <RotateCw size={15} /> Try again
           </button>
         )}
+        <a className="outside" href="/about.html" target="_blank" rel="noreferrer">
+          Privacy &amp; credits
+        </a>
       </main>
     )
   }

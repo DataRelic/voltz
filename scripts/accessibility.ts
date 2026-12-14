@@ -47,6 +47,9 @@ try {
     'Your bill',
     'Decisions',
     'Sources',
+    'History',
+    'Share this hour',
+    'Privacy and credits',
   ]) {
     if (name.endsWith(' guide')) {
       await page.getByRole('button', { name: 'What does this figure mean?' }).click()
@@ -69,6 +72,18 @@ try {
       if (!(await amount.count())) continue
       await amount.click()
       await page.locator('dialog summary').click()
+    } else if (name === 'History') {
+      await page.keyboard.press('Escape')
+      await page.locator('.history-trigger').click()
+      await page.locator('.history-plot').waitFor()
+    } else if (name === 'Privacy and credits') {
+      await page.goto(new URL('/about.html', base).href)
+      await page.evaluate(axe.source)
+    } else if (name === 'Share this hour') {
+      await page.keyboard.press('Escape')
+      await page.locator('footer .share-trigger').click()
+      await page.locator('.share-preview[aria-busy="false"],.share-empty').waitFor()
+      if (await page.locator('dialog summary').count()) await page.locator('dialog summary').click()
     } else if (name === 'Sources') {
       await page.keyboard.press('Escape')
       await page.locator('.sources-button').click()

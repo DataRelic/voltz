@@ -1,0 +1,309 @@
+.period-tools,
+.history-trigger,
+.history-month,
+.history-stats,
+.history-axis {
+  display: flex;
+  align-items: center;
+}
+.period-tools {
+  gap: clamp(10px, 1.15vw, 24px);
+  flex-shrink: 0;
+}
+.history-trigger {
+  gap: 6px;
+  min-height: 28px;
+  white-space: nowrap;
+  color: var(--plain);
+}
+.history-trigger:hover {
+  color: var(--in);
+}
+.history-dialog {
+  width: min(738px, calc(100vw - 28px));
+  max-height: 92dvh;
+}
+.history-dialog .modal-body {
+  --pad: 24px;
+}
+.history-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 154px;
+  gap: 15px;
+}
+.history-controls label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.history select {
+  border: 1px solid var(--rule-hi);
+  border-radius: 7px;
+  color: var(--paper);
+  background-color: #102231;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 0 10px;
+  height: 42px;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.history-stats {
+  align-items: stretch;
+  margin: 24px 0 18px;
+  gap: 25px;
+}
+.history-stats > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.26;
+  gap: 2px;
+  min-width: 0;
+}
+.history-stats > div + div {
+  border-left: 1px solid var(--rule-hi);
+  padding-left: 26px;
+}
+.history-stats .year-change b {
+  color: var(--metric);
+}
+.history-stats span {
+  font: 500 12px/1.5 var(--mono);
+  color: var(--muted);
+}
+.history-stats strong {
+  font: 550 clamp(30px, 5vw, 47px)/1.16 var(--display);
+  color: var(--metric);
+  letter-spacing: -0.04em;
+}
+.history-stats b {
+  font: 550 23px/1.15 var(--display);
+  letter-spacing: -0.02em;
+}
+.history-stats small {
+  font: 500 12px var(--body);
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.history-chart {
+  position: relative;
+  margin: 0 0 0 74px;
+}
+.history-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--rule) 1px, transparent 1px);
+  background-size: 100% 25%;
+  border-bottom: 1px solid var(--rule-hi);
+}
+.history-grid span {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: -5px;
+  color: var(--muted);
+  font: 500 11px/1.3 var(--mono);
+  white-space: nowrap;
+}
+.history-grid span:last-child {
+  top: auto;
+  bottom: -5px;
+}
+.history-plot {
+  position: relative;
+  display: flex;
+  height: clamp(138px, 22dvh, 200px);
+  touch-action: pan-y;
+}
+.history-plot > div {
+  flex: 1;
+  position: relative;
+}
+.history-plot i {
+  position: absolute;
+  inset-inline: clamp(0.4px, 0.055vw, 1.2px);
+  background: linear-gradient(var(--metric), color-mix(in srgb, var(--metric) 23%, #081621));
+  opacity: 0.64;
+  border-radius: 2px 2px 0 0;
+}
+.history-plot .gap {
+  background: repeating-linear-gradient(45deg, transparent 0 2px, #829aaf55 2px 4px);
+}
+.history-plot .picked {
+  background-color: color-mix(in srgb, var(--metric) 12%, transparent);
+  outline: 1px solid var(--metric);
+  outline-offset: -1px;
+}
+.history-plot .picked i {
+  background: var(--metric);
+  opacity: 1;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--metric) 32%, transparent);
+}
+.history-plot .picked::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -9px;
+  transform: translateX(-50%);
+  border: 4px solid transparent;
+  border-top-color: var(--metric);
+}
+.history-plot input[type='range'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.history-plot input[type='range']::-webkit-slider-thumb {
+  width: 6px;
+}
+.history-plot input[type='range']::-moz-range-thumb {
+  width: 6px;
+}
+.history-plot:focus-within {
+  outline: 2px solid var(--in);
+  outline-offset: 3px;
+}
+.history-axis {
+  justify-content: space-between;
+  font: 500 11px var(--mono);
+  color: var(--muted);
+  margin: 9px 0 5px 74px;
+}
+.history-month {
+  justify-content: center;
+  gap: 6px;
+  margin: 12px 0;
+}
+.history-month select {
+  width: 131px;
+  text-align: center;
+}
+.history-month button {
+  display: grid;
+  place-items: center;
+  min-height: 42px;
+  width: 42px;
+  color: var(--plain);
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+}
+.history-month button:hover:not(:disabled) {
+  background: #143244;
+  color: var(--in);
+}
+.history-month svg {
+  width: 18px;
+}
+.history .history-note {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 0 0 15px;
+}
+@media (min-width: 961px) and (max-width: 1120px) {
+  .history-trigger {
+    font-size: 11px;
+  }
+  footer .insight {
+    font-size: 10px;
+  }
+}
+@media (max-width: 960px) {
+  .history-trigger {
+    font-size: 12px;
+    min-height: 34px;
+  }
+}
+@media (max-width: 680px) {
+  .period-tools {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .history-dialog .modal-body {
+    --pad: 16px;
+  }
+  .history-dialog .modal-header h2 {
+    font-size: 19px;
+  }
+  .history-controls {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .history-controls label:last-child {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .history-controls label:last-child select {
+    width: 65%;
+  }
+  .history select {
+    font-size: 16px;
+    padding: 0 5px;
+  }
+  .history-stats {
+    gap: 5px 10px;
+    justify-content: space-between;
+    margin: 16px 0;
+    flex-wrap: wrap;
+  }
+  .history-stats strong {
+    font-size: clamp(21px, 6.45vw, 32px);
+  }
+  .history-stats > div + div {
+    padding-left: 12px;
+  }
+  .history-stats .year-change {
+    border: 0;
+    flex-basis: 100%;
+    padding: 0;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+    justify-content: flex-start;
+  }
+  .history-stats .year-change b {
+    font-size: 14px;
+  }
+  .history-stats span,
+  .history-stats small {
+    font-size: 11px;
+  }
+  .history-stats b {
+    font-size: 17px;
+  }
+  .history-chart {
+    margin-left: 0;
+  }
+  .history-grid span {
+    position: static;
+    display: inline-block;
+    transform: translateY(-125%);
+    font-size: 10px;
+  }
+  .history-grid span:last-child {
+    display: none;
+  }
+  .history-plot {
+    margin-top: 30px;
+  }
+  .history-axis {
+    margin-left: 0;
+  }
+}
+@media (max-width: 380px) {
+  .period-tools {
+    gap: 5px;
+  }
+  .history-trigger {
+    gap: 4px;
+    font-size: 11px;
+  }
+}

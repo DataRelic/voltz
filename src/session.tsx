@@ -4,6 +4,7 @@ import { useBilling } from './billing.ts'
 import { findAt, historyEnding } from '../shared/power.ts'
 import { compareReductions, farmLocations } from '../shared/reductions.ts'
 import { latestPricedHour } from '../shared/evidence.ts'
+import { assessMonitoring } from '../shared/monitor.ts'
 import type { Area } from '../shared/context.ts'
 import type { Station, StationFuel } from '../shared/stations.ts'
 import type { GridFrame } from '../shared/grid.ts'
@@ -15,6 +16,9 @@ export type CountryFilter = Station['country'] | 'All GB'
 export type CostView = 'Markets' | 'Balancing' | 'Network'
 export type Dialog =
   | 'sources'
+  | 'history'
+  | 'share'
+  | 'shareLatest'
   | 'regions'
   | 'cuts'
   | 'cables'
@@ -137,7 +141,9 @@ export type Loaded = {
 }
 export function useController({ data, offline, clock, retry, latest }: Loaded) {
   const [scene, setScene] = useState<Scene>(initialScene)
-  const [dialog, setDialog] = useState<Dialog>(() => (initialTopic() ? 'why' : null))
+  const [dialog, setDialog] = useState<Dialog>(() =>
+    page() === 'history' ? 'history' : initialTopic() ? 'why' : null,
+  )
   const [topic, setTopic] = useState<Topic>(() => initialTopic() ?? 'Imports')
   const [tour, setTour] = useState(
     () => !location.hash && !reducedMotion() && setting('tour') !== 'off',
@@ -172,6 +178,11 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
   const [motion, setMotion] = useState(() => !reducedMotion() && setting('motion') !== 'off')
   const [focus, setFocus] = useState<{ lon: number; lat: number; zoom: number } | null>(null)
   const feeds = data.feeds
+  const [openedAt] = useState(clock)
+  const monitoring = useMemo(
+    () => assessMonitoring(data, { now: clock, startedAt: openedAt }),
+    [data, clock, openedAt],
+  )
   const reductionsData = useMemo(
     () =>
       compareReductions(
@@ -257,6 +268,11 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
   )
   useEffect(() => {
     function handle() {
+      if (page() === 'history') {
+        interrupt()
+        setDialog('history')
+        return
+      }
       const read = initialTopic()
       if (read) {
         interrupt()
@@ -274,9 +290,11 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
     return () => window.removeEventListener('hashchange', handle)
   }, [select, interrupt])
   useEffect(() => {
-    if (dialog === 'why') {
+    if (dialog === 'history') {
+      window.history.replaceState(null, '', '#history')
+    } else if (dialog === 'why' || dialog === 'shareLatest') {
       window.history.replaceState(null, '', '#' + whyRoutes[topic])
-    } else if (initialTopic()) {
+    } else if (initialTopic() || page() === 'history') {
       const path = reductions
         ? 'reductions'
         : scene === 'Costs' && costView !== 'Markets'
@@ -417,6 +435,7 @@ export function useController({ data, offline, clock, retry, latest }: Loaded) {
   const state = {
     data,
     feeds,
+    monitoring,
     // The latest published half hour can trail the five-minute grid clock.
     // Replay and all monetary calculations require the exact matching period.
     price: findAt(feeds.market?.data.price, time, live ? 2 * HOUR : HOUR / 2),

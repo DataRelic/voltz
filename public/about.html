@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#050d15" />
+    <meta
+      name="description"
+      content="How Voltz handles household readings, estimates electricity costs and credits the people behind its data."
+    />
+    <link rel="icon" type="image/svg+xml" href="/voltz.svg" />
+    <title>Privacy, estimates and credits · Voltz</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font:
+          16px/1.65 system-ui,
+          sans-serif;
+        background: #050d15;
+        color: #b6cadd;
+      }
+      body {
+        margin: 0;
+        background: radial-gradient(ellipse at 70% 0, #0b2637, transparent 42rem);
+      }
+      main,
+      header {
+        max-width: 46rem;
+        margin: auto;
+        padding: 1.5rem clamp(1.2rem, 4vw, 3rem);
+      }
+      header,
+      nav,
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 1.2rem;
+        flex-wrap: wrap;
+      }
+      header {
+        justify-content: space-between;
+      }
+      nav {
+        font-size: 0.9rem;
+      }
+      .brand {
+        font-size: 1.75rem;
+        font-weight: 650;
+        letter-spacing: -0.05em;
+        text-decoration: none;
+        gap: 0.3em;
+      }
+      h1,
+      h2,
+      h3,
+      b,
+      strong,
+      .brand {
+        color: #f0f8ff;
+      }
+      h1,
+      h2,
+      h3 {
+        letter-spacing: -0.035em;
+        line-height: 1.2;
+        text-wrap: balance;
+      }
+      h1 {
+        font-size: clamp(2rem, 6vw, 3rem);
+        margin: 0 0 1.5rem;
+      }
+      h2 {
+        font-size: 1.65rem;
+      }
+      h3 {
+        margin-bottom: 0.3rem;
+      }
+      p {
+        margin: 0.5em 0 1.2em;
+      }
+      a {
+        color: #74edd0;
+        text-underline-offset: 0.2em;
+      }
+      a:hover {
+        color: white;
+      }
+      a:focus-visible {
+        outline: 2px solid #ffae68;
+        outline-offset: 4px;
+      }
+      section {
+        margin-top: 2rem;
+        padding: 0.7rem 0 0;
+        border-top: 1px solid #284151;
+      }
+      .date {
+        font:
+          0.83rem/1.5 ui-monospace,
+          monospace;
+        color: #8caac0;
+        margin-bottom: 2em;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/"><img src="/voltz.svg" width="38" height="38" alt="" />voltz</a>
+      <nav aria-label="On this page">
+        <a href="#privacy">Privacy</a><a href="#estimates">Estimates</a><a href="#credits">Credits</a>
+      </nav>
+    </header>
+    <main>
+      <h1>About Voltz</h1>
+      <p>
+        Voltz is an independent project by
+        <a href="https://github.com/DataRelic" rel="noreferrer">DataRelic</a>. It follows electricity
+        across Great Britain and explains how energy prices reach households. For official figures and
+        advice, follow the original sources below.
+      </p>
+      <p class="date">Updated 14 December 2026</p>
+      <section id="privacy">
+        <h2>Privacy</h2>
+        <p>
+          <strong>Your electricity and gas use stays in this tab.</strong> The bill calculator runs on
+          your device. Voltz doesn’t send your kWh, selected region or search terms to its server.
+          Reloading resets those entries.
+        </p>
+        <p>
+          Voltz uses no tracking cookies, advertising, analytics or accounts. If you change the tour or
+          animation settings, the browser can remember just those choices in local storage. Clear the
+          site’s stored data to reset them.
+        </p>
+        <h3>What the server sees</h3>
+        <p>
+          Your browser requests the app, fonts, map and public readings from this site. The server
+          fetches data from providers on a shared schedule. Looking at a wind farm or changing a bill
+          doesn’t send a request to a supplier.
+        </p>
+        <p>
+          Network connections carry technical details such as an IP address, the requested path and
+          browser information. The Voltz application has no visitor database or access log. Hosting and
+          network operators may process or log these details to deliver and protect the service. Their
+          retention policies depend on the installation.
+        </p>
+        <h3>Sharing and external links</h3>
+        <p>
+          Share this hour prepares an image and text on your device using public grid readings only. You
+          choose whether to save, copy or send them. A service you choose to share with, or a website
+          you open from a source link, has its own privacy policy.
+        </p>
+        <p>
+          For a correction,
+          <a href="https://github.com/DataRelic/voltz/issues/new?template=data.yml" rel="noreferrer"
+            >report a figure on GitHub</a
+          >. Give the view and UK time. Leave out personal details, bills, addresses and account
+          numbers. For privacy questions about a separately hosted copy, contact its operator.
+        </p>
+      </section>
+      <section id="estimates">
+        <h2>What the figures can tell you</h2>
+        <p>
+          <strong
+            >Voltz is provided as is, without a guarantee of accuracy, completeness or
+            availability.</strong
+          >
+          Sources can be delayed, revised or unavailable. Check the time on each reading. The date of a
+          report can be much earlier than the last successful download.
+        </p>
+        <p>
+          <strong>Imports and exports.</strong> The figures by the logo estimate what electricity
+          flowing into Britain was worth at GB wholesale prices. Electricity can flow the other way on
+          another cable at the same time. These readings cannot establish actual contract payments,
+          public spending or avoidable waste.
+        </p>
+        <p>
+          <strong>Household costs.</strong> Estimates use the selected consumption, Ofgem’s regional
+          capped Direct Debit rates, standing charges and applicable VAT. Actual costs depend on your
+          tariff, usage and dates. The UK spending survey covers different households and an earlier
+          period. Check your supplier’s statement for what you owe.
+        </p>
+        <p>
+          <strong>Maps and forecasts.</strong> Station locations, areas and cable routes are
+          approximate. Capacity, planned output and metered generation measure different things. Use
+          official sources for operational, financial or safety decisions.
+        </p>
+      </section>
+      <section id="credits">
+        <h2>Data and licences</h2>
+        <p>
+          The
+          <a href="/LICENSES.txt"
+            >MIT licence for the original code and third-party software and font notices</a
+          >
+          apply to the software. Each data provider retains its own rights. Preserve the relevant
+          credits and check the service terms when reusing the map, data, screenshots or exports.
+        </p>
+        <h3>Grid and markets</h3>
+        <p>
+          <a
+            href="https://www.elexon.co.uk/bsc/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/"
+            >Contains BMRS data © Elexon Limited copyright and database right 2026.</a
+          >
+          Voltz combines five-minute readings with APX prices and calculates flows, energy totals and
+          estimated values.
+        </p>
+        <p>
+          <a href="https://www.neso.energy/data-portal/neso-open-licence"
+            >Supported by National Energy SO Open Data</a
+          >. NESO supplies demand and transfer reports, balancing costs, wind reductions and the
+          distribution boundaries that Voltz simplifies for display. Voltz totals the
+          <a href="https://www.neso.energy/data-portal/historic-generation-mix">generation mix</a>,
+          <a href="https://www.neso.energy/data-portal/historic-demand-data">demand and cable data</a>
+          and
+          <a href="https://www.neso.energy/data-portal/constraint-breakdown">costs of grid limits</a> by
+          month for History.
+        </p>
+        <p>
+          European prices come from
+          <a href="https://www.smard.de/en/">Bundesnetzagentur | SMARD.de</a> via
+          <a href="https://api.energy-charts.info/">Fraunhofer ISE Energy-Charts.info</a>. Voltz selects
+          delivery periods and displays the published prices in euros per MWh.
+        </p>
+        <h3>Weather, solar and carbon</h3>
+        <p>
+          <a href="https://open-meteo.com/">Weather data by Open-Meteo</a>. Voltz interpolates the wind
+          field and plots wind speed and direction at 120 metres. The
+          <a href="https://open-meteo.com/en/terms">free weather service</a> is for non-commercial use.
+        </p>
+        <p>
+          <a href="https://www.solar.sheffield.ac.uk/pvlive/">Sheffield Solar PV_Live</a> estimates
+          solar generation. We show interval start times and convert MW to GW where appropriate.
+          <a href="https://carbonintensity.org.uk/">NESO Carbon Intensity</a> estimates regional
+          consumption mix and emissions. We group fuels and colour the regions.
+        </p>
+        <p>
+          The SMARD prices, Open-Meteo weather, PV_Live solar estimates and Carbon Intensity data are
+          used under
+          <a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution 4.0</a>.
+        </p>
+        <h3>Households and stations</h3>
+        <p>
+          Contains public sector information licensed under the
+          <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
+            >Open Government Licence v3.0</a
+          >. <a href="https://www.ofgem.gov.uk/copyright">Ofgem</a> supplies cap rates and typical use.
+          The <a href="https://www.ons.gov.uk/">Office for National Statistics</a> supplies the Living
+          Costs and Food Survey. DESNZ supplies seasonal patterns, the Renewable Energy Planning
+          Database and DUKES. Crown Estate Scotland supplies Scottish offshore lease areas.
+        </p>
+        <p>
+          <a href="https://www.arcgis.com/home/item.html?id=22a1be6fb0c5416e9369f97743f387b1"
+            >Contains data provided by The Crown Estate that is protected by copyright and database
+            rights.</a
+          >
+          The Crown Estate’s GIS licence governs offshore lease points for England and Wales and
+          restricts certain commercial uses. See the
+          <a href="https://github.com/DataRelic/voltz/blob/main/docs/stations.md"
+            >station sources and corrections</a
+          >.
+        </p>
+        <h3>Map</h3>
+        <p>
+          Voltz reprojects and recolours public-domain relief and coastlines from
+          <a href="https://www.naturalearthdata.com/">Natural Earth</a> and static night lights from
+          <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/"
+            >NASA Earth Observatory’s 2016 Black Marble</a
+          >
+          using Suomi NPP VIIRS data. The lights are geographic context and do not show live power use.
+        </p>
+      </section>
+      <section>
+        <h2>Explore the data</h2>
+        <p>
+          <a href="/">Return to Voltz</a> and open Data sources for individual feeds and their most
+          recent checks. The <a href="https://github.com/DataRelic/voltz">repository</a> includes the
+          source code, methods and self-hosting instructions.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

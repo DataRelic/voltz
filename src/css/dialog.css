@@ -296,6 +296,21 @@ dialog::backdrop {
   margin: 0;
   font-size: 12px;
 }
+.source-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 15px;
+}
+.source-links .outside {
+  margin: 0;
+}
+.source-row span small {
+  font-size: inherit;
+  display: block;
+}
+.source-row span.notice {
+  color: var(--out);
+}
 .source-row span {
   font: 500 11px/1.45 var(--mono);
   white-space: nowrap;

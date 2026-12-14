@@ -21,5 +21,16 @@ for (const name of modules) {
   const license = (await readFile(path.join(dir, 'LICENSE'), 'utf8')).trim().replace(/[ \t]+$/gm, '')
   notices.set(license, [...(notices.get(license) ?? []), name + ' ' + version])
 }
-const entries = Array.from(notices, ([license, packages]) => packages.join(', ') + '\n\n' + license)
-await writeFile('public/LICENSES.txt', entries.join('\n\n' + '='.repeat(64) + '\n\n') + '\n')
+const entries = [
+  'Voltz · original software and documentation\n\n' + (await readFile('LICENSE', 'utf8')).trim(),
+  'The datasets, geographic layers, fonts and other third-party materials have their own terms.\n' +
+    'See /about.html#credits on this installation for data sources and licences.',
+  ...Array.from(notices, ([license, packages]) => packages.join(', ') + '\n\n' + license),
+]
+const file = 'public/LICENSES.txt'
+const contents = entries.join('\n\n' + '='.repeat(64) + '\n\n') + '\n'
+if (process.argv.includes('--check')) {
+  if ((await readFile(file, 'utf8')) !== contents)
+    throw new Error('Software notices changed. Run npm run notices and review the changes.')
+  console.log('Software and font notices are up to date.')
+} else await writeFile(file, contents)

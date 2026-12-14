@@ -16,6 +16,43 @@
 .atlas.has-point {
   cursor: pointer;
 }
+.wind-credit {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  z-index: 4;
+  padding: 5px 9px;
+  border-radius: 5px;
+  background: #04101deb;
+  font-size: 11px;
+  color: #b6cedf;
+  cursor: pointer;
+}
+.wind-credit,
+.weather-source {
+  text-underline-offset: 3px;
+  text-decoration: underline;
+  text-decoration-color: #93c4d682;
+}
+.weather-source {
+  color: var(--sea);
+}
+.weather-source:hover,
+.wind-credit:hover {
+  color: var(--in);
+}
+@media (max-width: 680px) {
+  .wind-credit {
+    left: auto;
+    right: var(--gutter);
+    bottom: 12px;
+  }
+}
+@media (max-width: 365px) {
+  .wind-credit span {
+    display: none;
+  }
+}
 .atlas.moving * {
   cursor: grabbing !important;
 }

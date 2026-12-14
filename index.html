@@ -9,13 +9,41 @@
       content="Track Great Britain's electricity system, from the power crossing the North Sea to the price on a household bill. Explore generation, weather, constraints and the last 24 hours."
     />
     <meta name="color-scheme" content="dark" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Voltz" />
+    <meta property="og:locale" content="en_GB" />
+    <meta property="og:title" content="Voltz · Great Britain’s electricity grid" />
+    <meta
+      property="og:description"
+      content="Follow the power crossing Britain’s cables, see what stations are generating and find out how electricity prices reach your home."
+    />
+    <meta property="og:url" content="/" />
+    <meta property="og:image" content="/voltz-preview.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Voltz map of Great Britain and its electricity connections to neighbouring grids"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="/voltz-preview.png" />
+    <meta
+      name="twitter:image:alt"
+      content="Voltz map of Great Britain and its electricity connections to neighbouring grids"
+    />
     <link rel="icon" type="image/svg+xml" href="/voltz.svg" />
     <link rel="preload" href="/data/atlas.webp" as="image" />
     <title>Voltz · Great Britain electricity monitor</title>
   </head>
   <body style="margin: 0; background: #050d15">
     <div id="root"></div>
-    <noscript>Voltz needs JavaScript to display the live electricity map.</noscript>
+    <noscript>
+      <p style="font: 1rem/1.6 system-ui; color: #f0f8ff; padding: 1rem">
+        Voltz needs JavaScript to display the live electricity map.
+        <a style="color: #74edd0" href="/about.html">Read about privacy, estimates and credits.</a>
+      </p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronRight,
   ExternalLink,
+  Share2,
   Wind,
   Zap,
 } from 'lucide-react'
@@ -104,6 +105,9 @@ function ImportChapter() {
             worth at GB wholesale prices. It covers the latest full hour with prices, even during
             replay. The readings don’t show what traders paid or how much the government spent.
           </p>
+          <button className="share-trigger" onClick={() => v.open('shareLatest')}>
+            <Share2 size={15} /> Share this hour
+          </button>
           {h.imports < 0 || h.exports < 0 ? (
             <p>
               When wholesale prices fall below zero, the estimated value can be negative. The arrows

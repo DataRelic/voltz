@@ -8,4 +8,6 @@ import './css/dialog.css'
 import './css/responsive.css'
 import './css/reductions.css'
 import './css/explanation.css'
+import './css/share.css'
+import './css/history.css'
 createRoot(document.getElementById('root')!).render(<App />)

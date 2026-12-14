@@ -1,0 +1,49 @@
+name: Report a figure
+description: Help check a reading, estimate, station detail or data source.
+title: "[Data] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please leave out personal details, meter numbers, bill images, account references and private hostnames. A short description with the time and units is usually enough.
+  - type: dropdown
+    id: view
+    attributes:
+      label: Where did you see it?
+      options:
+        - Generation
+        - Flows
+        - Demand
+        - Wind and reductions
+        - Costs
+        - Bills
+        - History
+        - Import estimate or shared hour
+        - Data sources or documentation
+    validations:
+      required: true
+  - type: input
+    id: period
+    attributes:
+      label: Which reading or period?
+      description: Include the UK date and time shown, or the month or tariff quarter for a report.
+      placeholder: "14 December 2026, 10:30–11:30 GMT"
+    validations:
+      required: true
+  - type: textarea
+    id: figure
+    attributes:
+      label: What did Voltz show, and what did you expect?
+      description: Include the units and a station, cable or broad region if relevant. Use example consumption figures for a bill.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Is there a public source we can check?
+      description: Link to the public dataset or report, if available.
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce this?
+      description: Mention live or replay mode, whether you saw a delay warning, and any filters you used.

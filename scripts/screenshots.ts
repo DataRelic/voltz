@@ -2,6 +2,10 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
 import { euroZones } from '../shared/context.ts'
+import { exchange, findAt } from '../shared/power.ts'
+import { HOUR } from '../shared/snapshot.ts'
+import { latestPricedHour } from '../shared/evidence.ts'
+import { describeHour } from '../src/share/hour.ts'
 import type { Snapshot } from '../shared/snapshot.ts'
 
 // Capture the interface against a single real snapshot. This keeps the grid
@@ -23,6 +27,7 @@ const screens = {
   demand: '.district-label',
   costs: '.market-row',
   bills: '.bill-row',
+  history: '.history-plot',
 }
 const images = new Map<string, Buffer>()
 const browser = await chromium.launch()
@@ -34,6 +39,7 @@ try {
     timezoneId: 'Europe/London',
   })
   page.setDefaultTimeout(12000)
+  await page.clock.setFixedTime(new Date())
   await page.route('**/api/snapshot', (route) => route.fulfill({ json: snapshot }))
   for (const [view, selector] of Object.entries(screens)) {
     await page.goto(new URL('#' + view, base).href)
@@ -46,10 +52,25 @@ try {
     await page.waitForTimeout(view === 'wind' ? 2000 : 650)
     images.set(view, await page.screenshot({ type: 'png' }))
     console.info('Captured', view)
+    if (view === 'flows') {
+      const hour = latestPricedHour(feeds.grid.data, feeds.market.data.price)
+      if (!hour) throw new Error('Wait for a complete priced hour before capturing the gallery.')
+      await page.locator('footer .share-trigger').click()
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.locator('.share-actions a[download]').click(),
+      ])
+      const png = await (await download.createReadStream()).toArray()
+      images.set('hour', Buffer.concat(png))
+      console.info('Shared hour', describeHour(hour).caption.split('\n').slice(0, 4))
+      await page.keyboard.press('Escape')
+    }
   }
 } finally {
   await browser.close()
 }
 await mkdir(directory, { recursive: true })
 for (const [view, buffer] of images) await writeFile(path.join(directory, view + '.png'), buffer)
-console.info('Grid interval', feeds.grid.data.at(-1)?.time, '·', directory)
+const frame = feeds.grid.data.at(-1)!
+console.info('Grid interval', frame.time, exchange(frame), '·', directory)
+console.info('Wholesale reading', findAt(feeds.market.data.price, Date.parse(frame.time), 2 * HOUR))

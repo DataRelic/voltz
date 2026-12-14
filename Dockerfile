@@ -1,6 +1,6 @@
 FROM node:24.22.1-bookworm-slim AS base
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json LICENSE ./
 
 FROM base AS build
 RUN npm ci --no-fund --no-audit --ignore-scripts
@@ -11,7 +11,7 @@ COPY server/ server/
 COPY tests/ tests/
 COPY scripts/ scripts/
 COPY public/ public/
-RUN npm test && npm run build
+RUN node scripts/notices.mjs --check && npm test && npm run build
 
 FROM base AS production
 ENV NODE_ENV=production
