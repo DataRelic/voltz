@@ -34,14 +34,16 @@ async function layout(p: Page) {
     if (root.scrollWidth > window.innerWidth) problems.push('Horizontal document overflow')
     const desktop = window.innerWidth > 960 && window.innerHeight >= 700
     if (desktop && root.scrollHeight > window.innerHeight) problems.push('Vertical document overflow')
-    for (const node of document.querySelectorAll<HTMLElement>('.top,.side,.timeline,.monitor')) {
+    for (const node of document.querySelectorAll<HTMLElement>(
+      '.top,.side,.timeline,.monitor,footer,.footer-actions',
+    )) {
       if (node.scrollWidth > node.clientWidth + 1) problems.push(node.className + ' width')
       if (desktop && node.scrollHeight > node.clientHeight + 1)
         problems.push(node.className + ' height ' + (node.scrollHeight - node.clientHeight))
     }
     const items = [
       ...document.querySelectorAll<HTMLElement>(
-        '.mast,nav,.tools,.map-tools,.chart-label,.time-actions,.time-lead',
+        '.mast,nav,.tools,.map-tools,.chart-label,.time-actions,.time-lead,.footer-actions > *',
       ),
     ]
     for (let i = 0; i < items.length; i++) {
@@ -815,6 +817,7 @@ async function resilience() {
   await p.clock.install({ time: new Date() })
   await p.goto(base.href)
   await p.locator('.scene-Generation .station-row').first().waitFor()
+  await checkRepositoryLink(p)
   assert.equal(await p.locator('nav>button').first().innerText(), 'Generation')
   assert.equal(await p.locator('nav [aria-current]').innerText(), 'Generation')
   const tour = button(p, 'Start auto tour')
@@ -862,8 +865,27 @@ async function resilience() {
     if (name === 'Reductions') assert.equal(await p.locator('.cable').count(), 0)
     assert.doesNotMatch(await p.locator('.monitor').innerText(), /NaN|undefined/)
   }
+  await p.unroute('**/api/snapshot')
+  await p.route('**/api/snapshot', (route) => route.fulfill({ json: { feeds: {}, failed: ['grid'] } }))
+  await p.reload()
+  await button(p, 'Try again').waitFor()
+  await checkRepositoryLink(p)
   await p.close()
-  console.info('Tour, outage, retry, stale and missing feeds passed')
+  const plain = await browser.newPage({
+    javaScriptEnabled: false,
+    viewport: { width: 320, height: 675 },
+  })
+  await plain.goto(base.href)
+  await checkRepositoryLink(plain)
+  await plain.close()
+  console.info('Homepage, GitHub link, tour, outage, retry, stale and missing feeds passed')
+}
+
+async function checkRepositoryLink(page: Page) {
+  const repo = page.getByRole('link', { name: /GitHub/ })
+  assert.equal(await repo.getAttribute('href'), 'https://github.com/DataRelic/voltz')
+  assert.equal(await repo.getAttribute('rel'), 'noreferrer')
+  await repo.click({ trial: true })
 }
 try {
   await historicalBills()

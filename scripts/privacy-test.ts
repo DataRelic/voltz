@@ -175,6 +175,24 @@ try {
     calls,
     new Set(['/api/snapshot', '/data/stations.json', '/data/regions.json', '/data/history.json']),
   )
+  await page.keyboard.press('Escape')
+  // Only an explicit click may navigate to GitHub. Intercept the new tab
+  // locally and check that it receives no referrer or access to the map.
+  const repository = 'https://github.com/DataRelic/voltz'
+  await context.route(
+    repository,
+    (route) => route.fulfill({ contentType: 'text/html', body: '<title>Repository</title>' }),
+    { times: 1 },
+  )
+  const before = page.url()
+  await page.getByRole('link', { name: 'GitHub', exact: true }).focus()
+  const [github] = await Promise.all([context.waitForEvent('page'), page.keyboard.press('Enter')])
+  await github.waitForLoadState()
+  assert.equal(github.url(), repository)
+  assert.equal(await github.evaluate(() => document.referrer), '')
+  assert.equal(await github.evaluate(() => window.opener), null)
+  await github.close()
+  assert.equal(page.url(), before)
   const blocked = await context.newPage()
   await blocked.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', {

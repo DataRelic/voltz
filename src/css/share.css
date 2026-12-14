@@ -1,4 +1,6 @@
 .footer-actions,
+.launch-links,
+.repository-link,
 .share-trigger,
 .share-actions,
 .share-actions button,
@@ -16,7 +18,21 @@
 .footer-actions a {
   color: inherit;
 }
-.footer-actions a:hover {
+.launch-links {
+  gap: 20px;
+  color: var(--sea);
+  font-size: 13px;
+}
+.repository-link {
+  gap: 6px;
+  font-weight: 500;
+  min-height: 28px;
+}
+.footer-actions .repository-link {
+  color: var(--plain);
+}
+.footer-actions a:hover,
+.launch-links a:hover {
   color: var(--in);
 }
 .share-trigger {
@@ -174,7 +190,15 @@
     align-items: center;
   }
 }
-@media (max-width: 600px) {
+@media (min-width: 761px) and (max-width: 840px) {
+  footer .stamp > span:last-child {
+    display: none;
+  }
+  .footer-actions {
+    gap: 12px;
+  }
+}
+@media (max-width: 760px) {
   footer {
     gap: 6px;
   }
@@ -189,6 +213,8 @@
   .footer-actions > * {
     min-height: 38px;
   }
+}
+@media (max-width: 600px) {
   .share-dialog .modal-body {
     --pad: 14px;
   }
@@ -212,6 +238,11 @@
     font-size: 12px;
     padding: 8px 4px;
     gap: 5px;
+  }
+}
+@media (max-width: 380px) {
+  .footer-actions .repository-link svg {
+    display: none;
   }
 }
 @media (max-width: 359px) {

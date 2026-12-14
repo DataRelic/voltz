@@ -22,7 +22,7 @@ Put it on a wall display and let the **30-second tour** run, or select a view to
 
 ## Run it locally
 
-The [hosted map](https://voltz.datarelic.dev/) currently requires access to the project’s private network. You can run your own copy with Docker or Node.js. Both options use one server with outbound HTTPS. The default non-commercial setup needs no API keys, database, map token or private deployment tools.
+You can run Voltz with Docker or Node.js. Both options use one server with outbound HTTPS. The default non-commercial setup needs no API keys, database, map token or private deployment tools.
 
 ```sh
 git clone https://github.com/DataRelic/voltz.git
@@ -60,11 +60,11 @@ Open [localhost on port 5173](http://127.0.0.1:5173/). For a production build, s
 | [![Wholesale prices, a household rate and the estimated value of electricity imports](docs/images/costs.png)](docs/images/costs.png) | [![Monthly chart comparing GB generation with the same month a year earlier](docs/images/history.png)](docs/images/history.png) |
 | **Costs** · Follow electricity from the trading market to a home tariff. Check what it costs to keep the grid balanced. | **History** · Pick a month and compare it with a year earlier. Striped gaps mark incomplete data. |
 
-The screenshots show live readings from **14 December 2026**. The Bills view was captured later that day, so the hourly import estimate has moved on. Select any image for the full-size view.
+The gallery uses one live snapshot from **14 December 2026**. Select any image for the full-size view.
 
 ### Three things to try
 
-1. **Can Britain import and export at once?** Look at the Flows screenshot. At 11:55 GMT, 263 MW was coming into Britain while 3,851 MW was going out. That left a net 3,588 MW flowing out. The £ estimate by the logo values **gross imports** over the latest complete priced hour, even when the country is a net exporter. It cannot tell us what traders paid or how much spending was avoidable.
+1. **Can Britain import and export at once?** Look at the Flows screenshot. At 12:50 GMT, 677 MW was coming into Britain while 3,179 MW was going out. That left a net 2,502 MW flowing out. The £ estimate by the logo values **all electricity coming in** over the latest complete priced hour, even when Britain exports more than it imports. It cannot tell us what traders paid or how much spending was avoidable.
 2. **Why might a wind farm turn down while Britain buys power?** On **Wind → Reductions**, pick a half hour and compare the affected farms with cable flows. Switch to **£** for provisional bid payments where available. On **Costs → Network**, see what the operator spent managing limits. The figures can overlap. A line with no spare capacity can prevent additional wind power from reaching homes elsewhere.
 3. **Which price do I pay?** On **Costs → Markets**, compare the half-hour trading price with **Home electricity**. Select the home figure to open **Bills**. Compare the last 12 complete months with a year at one quarter’s rates. The **UK survey average** shows what households reported spending in an earlier year. [See the calculations and worked examples](docs/bills.md)
 
@@ -74,9 +74,9 @@ To keep a display on one view, append a route such as `#generation`, `#flows`, `
 
 Select **Share this hour** in the footer. The preview holds the readings and prices still while the live map updates. Download the 1600 × 1000 PNG, copy the text with links to the original readings, or use your device’s sharing and image-copying options where supported.
 
-[![Voltz share card for 11:00–12:00 GMT on 14 December 2026 showing the direction of each cable and estimated import and export values](docs/images/hour.png)](docs/images/hour.png)
+[![Voltz share card for 11:55–12:55 GMT on 14 December 2026 showing the direction of each cable and estimated import and export values](docs/images/hour.png)](docs/images/hour.png)
 
-In this hour Britain exported more electricity than it imported. The electricity coming in was worth an estimated **£45,267 at GB wholesale prices**. Actual payments depend on contracts. The estimate alone cannot establish waste or government spending.
+In this hour Britain exported more electricity than it imported. The electricity coming in was worth an estimated **£87,722 at GB wholesale prices**. Actual payments depend on contracts. The estimate alone cannot establish waste or government spending.
 
 Rewind the map to share the hour ending with a particular five-minute reading. If prices or readings are missing, Voltz offers the latest complete hour separately. The **Why?** panel always follows the latest priced hour. Open **Figures, prices and sources** in the preview for direct links to that hour’s Elexon data. [How the estimate works](docs/context.md#markets-and-consumption)
 

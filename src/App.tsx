@@ -4,6 +4,7 @@ import {
   ChartNoAxesCombined,
   CircleAlert,
   CircleHelp,
+  CodeXml,
   Database,
   PlugZap,
   House,
@@ -352,6 +353,21 @@ function ReadingStamp() {
   )
 }
 
+function RepositoryLink() {
+  return (
+    <a
+      className="repository-link"
+      href="https://github.com/DataRelic/voltz"
+      target="_blank"
+      rel="noreferrer"
+      title="View the Voltz source code on GitHub (opens in a new tab)"
+    >
+      <CodeXml size={16} aria-hidden="true" />
+      GitHub
+    </a>
+  )
+}
+
 function Footer() {
   const v = useVoltz()
   const issues =
@@ -382,6 +398,7 @@ function Footer() {
         <a href="/about.html#privacy" target="_blank" rel="noreferrer">
           Privacy
         </a>
+        <RepositoryLink />
       </div>
     </footer>
   )
@@ -481,9 +498,12 @@ export default function App() {
             <RotateCw size={15} /> Try again
           </button>
         )}
-        <a className="outside" href="/about.html" target="_blank" rel="noreferrer">
-          Privacy &amp; credits
-        </a>
+        <div className="launch-links">
+          <a href="/about.html" target="_blank" rel="noreferrer">
+            Privacy &amp; credits
+          </a>
+          <RepositoryLink />
+        </div>
       </main>
     )
   }

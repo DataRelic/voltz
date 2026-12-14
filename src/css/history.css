@@ -221,11 +221,13 @@
     min-height: 34px;
   }
 }
-@media (max-width: 680px) {
+@media (max-width: 760px) {
   .period-tools {
     width: 100%;
     justify-content: space-between;
   }
+}
+@media (max-width: 680px) {
   .history-dialog .modal-body {
     --pad: 16px;
   }

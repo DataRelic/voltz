@@ -64,6 +64,9 @@ try {
       images.set('hour', Buffer.concat(png))
       console.info('Shared hour', describeHour(hour).caption.split('\n').slice(0, 4))
       await page.keyboard.press('Escape')
+      // The dialog returns keyboard focus to the footer across hash changes.
+      // Keep that focus ring out of later screenshots.
+      await page.locator('footer .share-trigger').blur()
     }
   }
 } finally {

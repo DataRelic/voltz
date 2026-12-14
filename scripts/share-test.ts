@@ -194,9 +194,13 @@ try {
   assert.equal(await download.count(), 0)
   await close()
   await page.getByRole('navigation').getByText('Wind', { exact: true }).click()
-  for (const width of [320, 360, 375, 390, 680, 768, 1024, 1440]) {
+  const repo = page.locator('footer').getByRole('link', { name: 'GitHub', exact: true })
+  assert.equal(await repo.getAttribute('target'), '_blank')
+  for (const width of [320, 360, 375, 381, 390, 680, 760, 761, 768, 841, 961, 1024, 1440]) {
     await page.setViewportSize({ width, height: 820 })
-    await page.locator('.wind-credit').scrollIntoViewIfNeeded()
+    // The previous footer check scrolled to the bottom. Centre the credit so
+    // the sticky tablet header cannot cover it as the viewport changes.
+    await page.locator('.wind-credit').evaluate((el) => el.scrollIntoView({ block: 'center' }))
     assert.ok(
       await page.locator('.wind-credit').evaluate((el) => {
         const r = el.getBoundingClientRect()
@@ -207,6 +211,7 @@ try {
       'Credit obscured at ' + width,
     )
     assert.ok(await page.locator('footer').evaluate((f) => f.scrollWidth <= f.clientWidth + 1))
+    await repo.click({ trial: true })
   }
   await page.locator('.history-trigger').click()
   await page.locator('.history-plot').waitFor()
